@@ -30,7 +30,6 @@ import frc.robot.route.PathPlannerCoarseRouteProvider;
 import frc.robot.subsystems.*;
 import frc.robot.util.FieldUtil;
 import frc.robot.util.SmartLogger;
-import frc.robot.util.TouchscreenInterface;
 import java.util.Set;
 import org.littletonrobotics.junction.Logger;
 
@@ -40,7 +39,6 @@ public class RobotContainer {
   // === CONFIGURATION ===
   public static final boolean COMPETITION_MODE = false; // Disable logs/streams for matches
   private static final boolean ENABLE_CONSOLE_LOGGING = !COMPETITION_MODE;
-  private static final boolean USE_TOUCHSCREEN_OPERATOR = false;
   private static final boolean SYSID_MODE = false; // Phoenix Tuner X characterization mode
   // Shown as the "no auto" option in the dashboard chooser - must match exactly
   // everywhere it is compared, since the chooser stores plain routine-name strings.
@@ -77,7 +75,6 @@ public class RobotContainer {
   // Force the auto preview to reapply pose/orientation once on every boot
   private boolean bootPreviewApplied = false;
 
-  private TouchscreenInterface touchscreen;
   private int periodicCounter = 0;
 
   // === CONSTRUCTOR - Runs once at robot boot ===
@@ -107,10 +104,6 @@ public class RobotContainer {
     configureDefaultCommands();
     configureAlwaysActiveBindings();
     configureButtonBindings();
-    
-    if (USE_TOUCHSCREEN_OPERATOR) {
-      configureTouchscreenInterface();
-    }
     
     // Builds every named BLine autonomous routine once at boot (paths, event triggers,
     // starting poses). See BLineAutoRoutines for what a routine actually is.
@@ -287,11 +280,6 @@ public class RobotContainer {
   private void configureAlwaysActiveBindings() {
   }
 
-  // HTML touchscreen interface
-  private void configureTouchscreenInterface() {
-    touchscreen = new TouchscreenInterface(robotState, driveSubsystem, poseEstimator, questNav, smartDriveToPosition);
-    touchscreen.configure();
-  }
 
   // Called when auto starts
   public Command getAutonomousCommand() {

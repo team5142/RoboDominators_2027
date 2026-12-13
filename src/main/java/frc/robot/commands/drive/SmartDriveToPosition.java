@@ -19,8 +19,8 @@ import frc.robot.subsystems.QuestNavSubsystem;
 import frc.robot.util.SmartLogger;
 
 // Builds the two-phase SmartDrive command (coarse route provider, then QuestNav-locked
-// AutoPilot precision). Owned as a single instance by RobotContainer and shared with
-// anything else (e.g. TouchscreenInterface) that needs to build these commands.
+// AutoPilot precision). Owned as a single instance by RobotContainer; build commands from it
+// with create(stagingPose, finalPose).
 public class SmartDriveToPosition {
   private static final double PATHFINDER_TIMEOUT_S = 8.0;
   private static final double QUESTNAV_WAIT_TIMEOUT_S = 3.0;
