@@ -54,9 +54,6 @@ public class RobotContainer {
   private final Alert driverDisconnected   = new Alert("Driver controller disconnected (port " + DRIVER_CONTROLLER_PORT + ").", AlertType.kWarning);
   private final Alert operatorDisconnected = new Alert("Operator controller disconnected (port " + Constants.OPERATOR_CONTROLLER_PORT + ").", AlertType.kWarning);
 
-  // When REQUIRE_TURRET_FORWARD_CONFIRM=true, bindings are deferred until Back+A confirm.
-  private boolean bindingsConfigured = false;
-
   // Subsystems - order here matches initialization order in constructor
   final RobotState robotState;
   final GyroSubsystem gyro;
@@ -102,7 +99,6 @@ public class RobotContainer {
 
     configurePathPlanner();
     configureDefaultCommands();
-    configureAlwaysActiveBindings();
     configureButtonBindings();
     
     // Builds every named BLine autonomous routine once at boot (paths, event triggers,
@@ -187,7 +183,6 @@ public class RobotContainer {
 
   // Map controller buttons to commands
   private void configureButtonBindings() {
-    bindingsConfigured = true;
 
     // ========== UTILITY BUTTONS (ALWAYS ACTIVE) ==========
 
@@ -216,11 +211,6 @@ public class RobotContainer {
         .onTrue(Commands.runOnce(this::toggleQuestNavEmergencyMode));
 
     // ========== NORMAL OPERATION BUTTONS (COMMENT OUT FOR SYSID) ==========
-
-    // Reusable gate — all pose-dependent commands check this before starting.
-
-    // BOTH TRIGGERS: Dynamic heading snap — gyro only, safe in emergency mode (no gate needed).
-    // Holds a field-relative heading based on zone/position while driver steers with left stick.
 
     /*
      * X and B: hold-to-drive to a fixed shooting pose near the blue drive-team area,
@@ -276,10 +266,6 @@ public class RobotContainer {
     // ========== END NORMAL OPERATION BUTTONS ==========
 
   }
-
-  private void configureAlwaysActiveBindings() {
-  }
-
 
   // Called when auto starts
   public Command getAutonomousCommand() {
