@@ -4,38 +4,38 @@ This checklist tracks removal of 2026 experiments and obsolete supporting files 
 
 ## 1. Retire the unfinished web interfaces
 
-- [ ] Confirm the custom driver dashboard and touchscreen operator interface are no longer wanted.
-- [ ] Remove `src/main/deploy/dashboard/`.
-- [ ] Remove `src/main/deploy/operator/`.
-- [ ] Remove `TouchscreenInterface` and its `RobotContainer` wiring.
-- [ ] Remove NetworkTables publications used only by the custom web interfaces.
-- [ ] Remove camera-stream configuration used only by the custom web interfaces.
-- [ ] Preserve AdvantageKit, AdvantageScope, SmartDashboard, Elastic, auto selection, and AutoPilot behavior.
-- [ ] Build, test, and commit this removal independently.
+- [x] Confirm the custom driver dashboard and touchscreen operator interface are no longer wanted.
+- [x] Remove `src/main/deploy/dashboard/`.
+- [x] Remove `src/main/deploy/operator/`.
+- [x] Remove `TouchscreenInterface` and its `RobotContainer` wiring.
+- [x] Remove NetworkTables publications used only by the custom web interfaces.
+- [x] Remove camera-stream configuration used only by the custom web interfaces (none; QuestNav stream feeds Elastic).
+- [x] Preserve AdvantageKit, AdvantageScope, SmartDashboard, Elastic, auto selection, and AutoPilot behavior.
+- [x] Build, test, and commit this removal independently.
 
 ## 2. Delete unused deploy artifacts
 
 - [ ] Confirm QuestNav 3 uses its headset-configured field layout.
-- [ ] Delete `src/main/deploy/example.txt`.
-- [ ] Delete `src/main/deploy/frc2025r2.fmap`.
+- [x] Delete `src/main/deploy/example.txt`.
+- [x] Delete `src/main/deploy/frc2025r2.fmap`.
 - [ ] Delete `src/main/deploy/2026-rebuilt-andymark.json` after the QuestNav field-layout confirmation.
 - [ ] Build and verify the expected roboRIO deploy contents.
 
 ## 3. Replace obsolete controls documentation
 
-- [ ] Delete or archive `docs/DriverControls.html`, which documents the 2026 robot.
+- [x] Delete or archive `docs/DriverControls.html`, which documents the 2026 robot.
 - [ ] Replace the nearly empty `docs/CONTROLS.md` when the 2027 control scheme is ready.
 - [ ] Keep one maintainable 2027 controls source instead of parallel hand-maintained formats.
 
 ## 4. Clean non-code files out of the Java source tree
 
-- [ ] Review `src/main/java/frc/robot/generated/Through360data - Sheet1.csv`.
-- [ ] Review the generated controller JPG files.
-- [ ] Review `src/main/java/frc/robot/generated/logFileSample.txt`.
-- [ ] Decide whether `generate_controller_maps.py` remains useful.
-- [ ] Move retained documentation tooling outside `src/main/java`; delete obsolete inputs and outputs.
-- [ ] Preserve `TunerConstants.java`.
-- [ ] Verify non-code source-tree files are not entering the robot JAR.
+- [x] Review `src/main/java/frc/robot/generated/Through360data - Sheet1.csv`. (deleted)
+- [x] Review the generated controller JPG files. (deleted)
+- [x] Review `src/main/java/frc/robot/generated/logFileSample.txt`. (deleted)
+- [x] Decide whether `generate_controller_maps.py` remains useful. (deleted)
+- [x] Move retained documentation tooling outside `src/main/java`; delete obsolete inputs and outputs.
+- [x] Preserve `TunerConstants.java`.
+- [x] Verify non-code source-tree files are not entering the robot JAR.
 
 ## 5. Replace 2026 PathPlanner assets with neutral tests
 
@@ -44,23 +44,23 @@ This checklist tracks removal of 2026 experiments and obsolete supporting files 
 - [ ] Create a known-pose-seed test.
 - [ ] Create a route-provider-to-AutoPilot handoff test.
 - [ ] Create a Blue/Red alliance-flip regression test.
-- [ ] Confirm `PoseInitializer` no longer depends on a removed 2026 auto.
+- [x] Confirm `PoseInitializer` no longer depends on a removed 2026 auto. (uses the BLine routine registry)
 - [ ] Delete obsolete 2026 autos, paths, and the 2026 navgrid only after replacement coverage exists.
 
 ## 6. Audit obsolete vendordeps and copied vendor sources
 
-- [ ] Determine whether `Phoenix5-5.36.0.json` is still required.
-- [ ] Determine whether `libgrapplefrc2026.json` is still required.
-- [ ] Determine why `REVLib.json` and `REVLibJNI` remain in the CTRE-first codebase.
-- [ ] Document why the copied sources under top-level `com/` were added.
-- [ ] Remove dependencies and workarounds one at a time, building and testing after each removal.
+- [x] Determine whether `Phoenix5-5.36.0.json` is still required. (removed)
+- [x] Determine whether `libgrapplefrc2026.json` is still required. (removed)
+- [x] Determine why `REVLib.json` and `REVLibJNI` remain in the CTRE-first codebase. (unused; removed)
+- [x] Document why the copied sources under top-level `com/` were added. (2026 debugging copies; deleted)
+- [x] Remove dependencies and workarounds one at a time, building and testing after each removal.
 
 ## 7. Remove Limelight support
 
 - [ ] Complete basic QuestNav 3 validation before changing other localization inputs.
-- [ ] Remove `LimelightHelpers` and `LimelightCamera`.
-- [ ] Remove Limelight constants, stream setup, dashboard entries, and subsystem construction.
-- [ ] Remove Limelight-only fusion paths without starting PhotonVision localization work.
+- [x] Remove `LimelightHelpers` and `LimelightCamera`.
+- [x] Remove Limelight constants, stream setup, dashboard entries, and subsystem construction.
+- [x] Remove Limelight-only fusion paths without starting PhotonVision localization work.
 - [ ] Build, test degraded localization behavior, and commit independently.
 
 ## 8. Review small configuration artifacts
@@ -78,3 +78,10 @@ This checklist tracks removal of 2026 experiments and obsolete supporting files 
 5. Add neutral navigation tests, then remove 2026 PathPlanner assets.
 6. Audit vendordeps and copied vendor sources.
 7. Remove Limelight comprehensively.
+
+## 9. Remove 2026 game-rule logic (done)
+
+- [x] Delete `MatchPhaseTracker` (hub shifts, autofire strategy) and its `RobotState`, LED, and Elastic hooks.
+- [x] Remove unused `Constants.Turret`, `TurretTargets`, and `PassTargets`.
+- [x] Remove Phase/Hub/Singulator/Climber widgets and the Endgame tab from `elastic-layout.json`.
+- [x] Keep 2026 field geometry, hub geometry, and starting poses while the team practices on the 2026 field.
