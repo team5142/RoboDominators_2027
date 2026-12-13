@@ -15,14 +15,11 @@ import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
-import com.revrobotics.jni.REVLibJNI;
-import com.revrobotics.util.StatusLogger;
 
 import frc.robot.util.SmartLogger;
 import edu.wpi.first.cameraserver.CameraServer;
 import edu.wpi.first.cscore.HttpCamera;
 import edu.wpi.first.cscore.MjpegServer;
-import au.grapplerobotics.CanBridge;
 import frc.robot.util.LogSpaceMonitor;
 
 // Main robot class - runs on boot, manages all modes (auto/teleop/test), 20ms loop
@@ -47,9 +44,7 @@ public class Robot extends LoggedRobot {
   // Runs ONCE at robot boot - setup logging and create subsystems
   @Override
   public void robotInit() {
-    CanBridge.runTCP(); // allows GrappleHook to connect for LaserCAN tuning
     com.ctre.phoenix6.SignalLogger.enableAutoLogging(false); // .hoot files not needed — AKit .wpilog is our log format
-    StatusLogger.disableAutoLogging();
     String projectName = "RoboDominators_2027";
     String teamNumber = "5142";
     String robotName = "Osprey";
