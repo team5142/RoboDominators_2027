@@ -79,7 +79,7 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
         driveSubsystem.getModulePositions(),
         new Pose2d(),
         VecBuilder.fill(ODOMETRY_STD_DEVS[0], ODOMETRY_STD_DEVS[1], ODOMETRY_STD_DEVS[2]),
-        VecBuilder.fill(LIMELIGHT_MULTI_TAG_STD_DEVS[0], LIMELIGHT_MULTI_TAG_STD_DEVS[1], LIMELIGHT_MULTI_TAG_STD_DEVS[2]));
+        VecBuilder.fill(PHOTON_MULTI_TAG_STD_DEVS[0], PHOTON_MULTI_TAG_STD_DEVS[1], PHOTON_MULTI_TAG_STD_DEVS[2]));
 
     this.questNavFusion = new QuestNavFusion(questNavSubsystem, driveSubsystem, poseEstimator, this);
     this.initializer = new PoseInitializer(questNavSubsystem);
@@ -104,33 +104,26 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
   }
 
   public void addVisionMeasurement(Pose2d visionPose, double timestampSeconds, int tagCount, String cameraName) {
-    // Limelight only (PhotonVision cameras disabled for QuestNav-only testing)
-    if (!cameraName.equals(Constants.Vision.LL_FRONT_NAME)) {
-      // No logging here - this fires every loop for every ignored camera and bloats logs
-      return;
-    }
-    
+    // Seeing more tags at once gives a much better pose, so trust multi-tag results more
     Matrix<N3, N1> stdDevs;
-    
+
     if (tagCount >= MIN_TAG_COUNT_FOR_MULTI) {
       stdDevs = VecBuilder.fill(
-          LIMELIGHT_MULTI_TAG_STD_DEVS[0],
-          LIMELIGHT_MULTI_TAG_STD_DEVS[1],
-          LIMELIGHT_MULTI_TAG_STD_DEVS[2]);
-      Logger.recordOutput("PoseEstimator/VisionType", "Limelight_MultiTag");
+          PHOTON_MULTI_TAG_STD_DEVS[0],
+          PHOTON_MULTI_TAG_STD_DEVS[1],
+          PHOTON_MULTI_TAG_STD_DEVS[2]);
+      Logger.recordOutput("PoseEstimator/VisionType", "MultiTag");
     } else {
       stdDevs = VecBuilder.fill(
-          LIMELIGHT_SINGLE_TAG_STD_DEVS[0],
-          LIMELIGHT_SINGLE_TAG_STD_DEVS[1],
-          LIMELIGHT_SINGLE_TAG_STD_DEVS[2]);
-      Logger.recordOutput("PoseEstimator/VisionType", "Limelight_SingleTag");
+          PHOTON_SINGLE_TAG_STD_DEVS[0],
+          PHOTON_SINGLE_TAG_STD_DEVS[1],
+          PHOTON_SINGLE_TAG_STD_DEVS[2]);
+      Logger.recordOutput("PoseEstimator/VisionType", "SingleTag");
     }
-    
+
     poseEstimator.addVisionMeasurement(visionPose, timestampSeconds, stdDevs);
     lastUpdateTime = Timer.getFPGATimestamp();
-    
-    Logger.recordOutput("PoseEstimator/LimelightEnabled", true);
-    Logger.recordOutput("PoseEstimator/PhotonVisionEnabled", false);
+
     Logger.recordOutput("PoseEstimator/VisionMeasurement", visionPose);
     Logger.recordOutput("PoseEstimator/VisionTagCount", tagCount);
     Logger.recordOutput("PoseEstimator/VisionCamera", cameraName);

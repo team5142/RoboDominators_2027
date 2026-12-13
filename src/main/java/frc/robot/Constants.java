@@ -168,7 +168,6 @@ public final class Constants {
   // Vision cameras for AprilTag pose estimation and object detection
   public static final class Vision {
     // Camera names (NetworkTables identifiers)
-    public static final String LL_FRONT_NAME = "limelight-front";
     public static final String PV_BACK_LEFT_NAME = "RLTagPV";
     public static final String PV_BACK_RIGHT_NAME = "RRTagPV";
     public static final String OBJ_CAMERA_NAME = "FObjPV";
@@ -178,20 +177,10 @@ public final class Constants {
     public static final double MAX_POSE_DIFFERENCE_METERS = 0.75;
     public static final int MIN_TAG_COUNT_FOR_MULTI = 2;
 
-    // Trust levels (lower = more trust) - Limelight > PhotonVision > QuestNav > Odometry
-    public static final double[] LIMELIGHT_MULTI_TAG_STD_DEVS = {0.03, 0.03, 0.05};
-    public static final double[] LIMELIGHT_SINGLE_TAG_STD_DEVS = {0.1, 0.1, 0.15};
+    // Trust levels (lower = more trust) - PhotonVision > QuestNav > Odometry
     public static final double[] PHOTON_MULTI_TAG_STD_DEVS = {0.05, 0.05, 0.1};
     public static final double[] PHOTON_SINGLE_TAG_STD_DEVS = {0.15, 0.15, 0.25};
     public static final double[] ODOMETRY_STD_DEVS = {1.0, 1.0, 1.0};
-
-    // Limelight 3 mounting (front center, tilted up 10 degrees)
-    public static final double FRONT_LL_X_METERS = 0.3;
-    public static final double FRONT_LL_Y_METERS = 0.0;
-    public static final double FRONT_LL_Z_METERS = 0.2;
-    public static final double FRONT_LL_ROLL_DEG = 0.0;
-    public static final double FRONT_LL_PITCH_DEG = 10;
-    public static final double FRONT_LL_YAW_DEG = 0.0;
 
     // PhotonVision Back Left (mounted on back, angled forward-left 135 degrees, tilted back 15 degrees)
     public static final double BACK_LEFT_PV_X_METERS = Units.inchesToMeters(-11.5);

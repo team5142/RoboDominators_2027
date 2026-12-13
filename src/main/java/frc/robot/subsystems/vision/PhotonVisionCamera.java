@@ -14,7 +14,7 @@ import frc.robot.util.SmartLogger;
 
 // PhotonVision camera wrapper - reads from PhotonVision coprocessor (OrangePi/RaspberryPi)
 // Uses PhotonLib to get pose estimates from camera's onboard processing
-// Supports multi-tag fusion (better than Limelight for multiple tags in view)
+// Supports multi-tag fusion (more accurate when several tags are in view)
 public class PhotonVisionCamera implements VisionCamera {
   private final String name; // Camera name in PhotonVision web UI
   private final PhotonCamera camera; // PhotonLib camera object

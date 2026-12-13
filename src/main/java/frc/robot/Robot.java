@@ -92,12 +92,6 @@ public class Robot extends LoggedRobot {
       robotContainer = new RobotContainer(robotState);
       SmartLogger.logConsole("Robot container initialized successfully");
       
-      // Only setup Limelight stream in practice mode
-      if (!RobotContainer.COMPETITION_MODE) {
-        setupLimelightStream();
-      } else {
-        SmartLogger.logConsole("Limelight stream DISABLED (competition mode)", "Bandwidth Saving");
-      }
       setupQuestStream();
       
       elasticDashboard = new ElasticDashboard(
@@ -109,22 +103,6 @@ public class Robot extends LoggedRobot {
     } catch (Exception e) {
       SmartLogger.logConsoleError("FATAL ERROR during robot initialization: " + e.getMessage());
       DriverStation.reportError("Robot failed to initialize: " + e.getMessage(), true);
-    }
-  }
-
-  // Setup Limelight camera stream for dashboards
-  private void setupLimelightStream() {
-    try {
-      HttpCamera limelightCamera = new HttpCamera(
-          "Limelight", 
-          "http://limelight-front.local:5800/stream.mjpg");
-      
-      MjpegServer server = CameraServer.addServer("Limelight Stream", 1181);
-      server.setSource(limelightCamera);
-      
-      SmartLogger.logConsole("Limelight stream: http://limelight-front.local:5800 (port 1181)");
-    } catch (Exception e) {
-      SmartLogger.logConsoleError("Failed to setup Limelight stream: " + e.getMessage());
     }
   }
 

@@ -87,9 +87,6 @@ public class ElasticDashboard {
 
     // Publish camera stream URLs once at startup (used by Elastic Camera Stream widgets)
     NetworkTable cameraTable = elasticTable.getSubTable("Cameras");
-    cameraTable.getEntry("Limelight/URL").setString("http://limelight-front.local:5800");
-    cameraTable.getEntry("Limelight/Name").setString("Limelight Front");
-    cameraTable.getEntry("Limelight/FPS").setInteger(30);
     cameraTable.getEntry("QuestNav/URL").setString("http://10.51.42.200:5801/video");
     cameraTable.getEntry("QuestNav/Name").setString("QuestNav Camera");
 

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 // Interface for vision cameras - allows TagVisionSubsystem to work with any camera type
-// We support Limelight (NetworkTables) and PhotonVision (different APIs) using same interface
+// Common interface for vision cameras (PhotonVision today) so subsystems do not depend on one vendor
 // This abstraction lets us mix camera types without TagVisionSubsystem caring about implementation
 public interface VisionCamera {
 
@@ -30,7 +30,7 @@ public interface VisionCamera {
   // Get latest pose estimate from camera - returns empty if no tags visible
   Optional<VisionResult> getLatestResult();
 
-  // Get camera name for logging (e.g. "limelight-front", "RRTagPV")
+  // Get camera name for logging (e.g. "RRTagPV")
   String getName();
 
   // Quick check if camera sees any targets (used for LED status)

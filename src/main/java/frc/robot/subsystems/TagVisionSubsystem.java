@@ -2,10 +2,8 @@ package frc.robot.subsystems;
 
 import static frc.robot.Constants.Vision.*;
 
-import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.subsystems.vision.LimelightCamera;
 import frc.robot.subsystems.vision.VisionCamera;
 import frc.robot.subsystems.vision.VisionCamera.VisionResult;
 import frc.robot.util.SmartLogger;
@@ -13,20 +11,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-// AprilTag vision processing - provides tag detection status to PoseEstimator
-// Currently Limelight-only (PhotonVision disabled for QuestNav-only testing)
+/*
+ * AprilTag vision processing - reads every tag camera and reports tag detection status.
+ *
+ * No cameras are installed right now: AprilTag fusion is waiting on stable camera mounts,
+ * so QuestNav + odometry handle localization on their own. When PhotonVision cameras are
+ * mounted, add them in the constructor (see the commented block) and flip
+ * FUSE_TAG_POSES to true once their poses look trustworthy in AdvantageScope.
+ */
 public class TagVisionSubsystem extends SubsystemBase {
-  
-  private static final boolean LIMELIGHT_FOR_POSE_ESTIMATION = false; // Don't fuse into odometry
-  private static final boolean LIMELIGHT_READ_DATA = true; // But still read data for calibration
-  
+
+  private static final boolean FUSE_TAG_POSES = false; // Read and log only, don't fuse into odometry
+
   private final PoseEstimatorSubsystem poseEstimator;
   private final List<VisionCamera> cameras;
 
   private boolean hasRecentPose = false;
   private boolean currentlyHasMultiTag = false;
   private boolean currentlyHasSingleTag = false;
-  private Pose2d latestLimelightPose = null;
   private int logCounter = 0;
   private static final int LOG_SKIP_CYCLES = 9;
 
@@ -34,8 +36,7 @@ public class TagVisionSubsystem extends SubsystemBase {
     this.poseEstimator = poseEstimator;
 
     cameras = new ArrayList<>();
-    cameras.add(new LimelightCamera(LL_FRONT_NAME, 0));
-    
+
     // PhotonVision cameras (disabled - uncomment when new stable mounts installed)
     /*
     cameras.add(new PhotonVisionCamera(
@@ -48,7 +49,7 @@ public class TagVisionSubsystem extends SubsystemBase {
                 Units.degreesToRadians(BACK_LEFT_PV_PITCH_DEG),
                 Units.degreesToRadians(BACK_LEFT_PV_YAW_DEG))),
         fieldLayout));
-    
+
     cameras.add(new PhotonVisionCamera(
         PV_BACK_RIGHT_NAME,
         "RRCalibratedAT",
@@ -60,8 +61,8 @@ public class TagVisionSubsystem extends SubsystemBase {
                 Units.degreesToRadians(BACK_RIGHT_PV_YAW_DEG))),
         fieldLayout));
     */
-    
-    SmartLogger.logConsole("TagVisionSubsystem: Limelight only (PhotonVision disabled)", "Vision");
+
+    SmartLogger.logConsole("TagVisionSubsystem: " + cameras.size() + " tag camera(s)", "Vision");
   }
 
   @Override
@@ -73,52 +74,40 @@ public class TagVisionSubsystem extends SubsystemBase {
     currentlyHasMultiTag = false;
     currentlyHasSingleTag = false;
 
-    if (doLog) {
-      SmartLogger.logReplay("TagVision/ReadDataEnabled", LIMELIGHT_READ_DATA);
-    }
+    for (VisionCamera camera : cameras) {
+      Optional<VisionResult> result = camera.getLatestResult();
+      if (result.isEmpty()) {
+        continue;
+      }
 
-    if (LIMELIGHT_READ_DATA) {
-      for (VisionCamera camera : cameras) {
-        if (!camera.getName().equals(LL_FRONT_NAME)) {
-          continue;
-        }
+      VisionResult visionResult = result.get();
+      hasRecentPose = true;
 
-        Optional<VisionResult> result = camera.getLatestResult();
-        if (result.isEmpty()) {
-          continue;
-        }
+      if (visionResult.tagCount >= MIN_TAG_COUNT_FOR_MULTI) {
+        currentlyHasMultiTag = true;
+      } else {
+        currentlyHasSingleTag = true;
+      }
 
-        VisionResult visionResult = result.get();
-        latestLimelightPose = visionResult.estimatedPose;
-        hasRecentPose = true;
+      if (doLog) {
+        SmartLogger.logReplay("TagVision/" + camera.getName() + "/Pose", visionResult.estimatedPose);
+        SmartLogger.logReplay("TagVision/" + camera.getName() + "/TagCount", (double) visionResult.tagCount);
+      }
 
-        if (visionResult.tagCount >= MIN_TAG_COUNT_FOR_MULTI) {
-          currentlyHasMultiTag = true;
-        } else {
-          currentlyHasSingleTag = true;
-        }
-
-        if (doLog) {
-          SmartLogger.logReplay("TagVision/Limelight/Pose", visionResult.estimatedPose);
-          SmartLogger.logReplay("TagVision/Limelight/TagCount", (double) visionResult.tagCount);
-        }
-
-        if (LIMELIGHT_FOR_POSE_ESTIMATION) {
-          poseEstimator.addVisionMeasurement(
-              visionResult.estimatedPose,
-              visionResult.timestampSeconds,
-              visionResult.tagCount,
-              camera.getName());
-        }
+      if (FUSE_TAG_POSES) {
+        poseEstimator.addVisionMeasurement(
+            visionResult.estimatedPose,
+            visionResult.timestampSeconds,
+            visionResult.tagCount,
+            camera.getName());
       }
     }
 
     if (doLog) {
-      SmartLogger.logReplay("TagVision/PoseEstimationEnabled", LIMELIGHT_FOR_POSE_ESTIMATION);
+      SmartLogger.logReplay("TagVision/PoseEstimationEnabled", FUSE_TAG_POSES);
       SmartLogger.logReplay("TagVision/HasTarget", hasRecentPose);
       SmartLogger.logReplay("TagVision/MultiTag", currentlyHasMultiTag);
       SmartLogger.logReplay("TagVision/SingleTag", currentlyHasSingleTag);
-      SmartLogger.logReplay("TagVision/LatestPoseNull", latestLimelightPose == null);
       SmartDashboard.putNumber("Robot/CameraCount", getActiveCameraCount());
     }
   }
@@ -126,7 +115,7 @@ public class TagVisionSubsystem extends SubsystemBase {
   public boolean hasMultiTagDetection() {
     return currentlyHasMultiTag;
   }
-  
+
   public boolean hasSingleTagDetection() {
     return currentlyHasSingleTag;
   }
@@ -142,22 +131,14 @@ public class TagVisionSubsystem extends SubsystemBase {
         .map(VisionCamera::hasTarget)
         .orElse(false);
   }
-  
+
   public int getCameraCount() {
     return cameras.size();
   }
-  
+
   public int getActiveCameraCount() {
     return (int) cameras.stream()
         .filter(VisionCamera::hasTarget)
         .count();
-  }
-
-  /**
-   * Get the latest Limelight pose reading (for calibration feedback)
-   * @return Latest pose from Limelight, or null if no recent data
-   */
-  public Pose2d getLatestPose() {
-    return latestLimelightPose;
   }
 }
