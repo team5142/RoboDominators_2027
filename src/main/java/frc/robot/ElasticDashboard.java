@@ -9,7 +9,6 @@ import frc.robot.subsystems.DriveSubsystem;
 import frc.robot.subsystems.PoseEstimatorSubsystem;
 import frc.robot.subsystems.QuestNavSubsystem;
 import frc.robot.subsystems.TagVisionSubsystem;
-import frc.robot.util.MatchPhaseTracker;
 import frc.robot.util.SmartLogger;
 
 // Publishes robot data to Elastic Dashboard via NetworkTables
@@ -29,19 +28,11 @@ public class ElasticDashboard {
   private final NetworkTable visionTable;
   private final NetworkTable driveTable;
 
-  // Phase detail topics for teleop shift display
-  private final NetworkTable phaseTable;
-  private final NetworkTableEntry phaseName;
-  private final NetworkTableEntry phaseHubStatus;
-  private final NetworkTableEntry phaseSecondsUntilNext;
-  private final NetworkTableEntry phaseCountdownText;
-  private final NetworkTableEntry phaseShiftNumber;
 
   private final NetworkTableEntry statusMode;
   private final NetworkTableEntry statusEnabled;
   private final NetworkTableEntry statusMatchTime;
   private final NetworkTableEntry statusBatteryVoltage;
-  private final NetworkTableEntry statusHubActive;
 
   private final NetworkTableEntry poseX;
   private final NetworkTableEntry poseY;
@@ -93,7 +84,6 @@ public class ElasticDashboard {
     questTable = elasticTable.getSubTable("QuestNav");
     visionTable = elasticTable.getSubTable("Vision");
     driveTable = elasticTable.getSubTable("Drive");
-    phaseTable = elasticTable.getSubTable("Phase");
 
     // Publish camera stream URLs once at startup (used by Elastic Camera Stream widgets)
     NetworkTable cameraTable = elasticTable.getSubTable("Cameras");
@@ -109,7 +99,6 @@ public class ElasticDashboard {
     statusEnabled = statusTable.getEntry("Enabled");
     statusMatchTime = statusTable.getEntry("MatchTime");
     statusBatteryVoltage = statusTable.getEntry("BatteryVoltage");
-    statusHubActive = statusTable.getEntry("HubActive");
 
     poseX = poseTable.getEntry("X");
     poseY = poseTable.getEntry("Y");
@@ -131,11 +120,6 @@ public class ElasticDashboard {
     driveVy = driveTable.getEntry("VelocityY");
     driveOmega = driveTable.getEntry("Omega");
 
-    phaseName = phaseTable.getEntry("Name");
-    phaseHubStatus = phaseTable.getEntry("HubStatus");
-    phaseSecondsUntilNext = phaseTable.getEntry("SecondsUntilNext");
-    phaseCountdownText = phaseTable.getEntry("CountdownText");
-    phaseShiftNumber = phaseTable.getEntry("ShiftNumber");
 
     selectedTab = NetworkTableInstance.getDefault().getTable("Elastic").getEntry("SelectedTab");
   }
@@ -144,7 +128,7 @@ public class ElasticDashboard {
   public void update(double batteryVoltage) {
     updateCounter++;
 
-    // Switch Elastic tab based on match phase (only write when it changes)
+    // Switch Elastic tab based on robot mode (only write when it changes)
     String tab = computeTabName();
     if (!tab.equals(lastSelectedTab)) {
       selectedTab.setString(tab);
@@ -164,7 +148,6 @@ public class ElasticDashboard {
       double dsTime = DriverStation.getMatchTime();
       statusMatchTime.setDouble(round(dsTime >= 0 ? dsTime : enabledTimer.get(), 1));
       statusBatteryVoltage.setDouble(round(batteryVoltage, 2));
-      statusHubActive.setBoolean(robotState.isHubActive());
       questConnected.setBoolean(questNav.isConnected());
       questTracking.setBoolean(questNav.isTracking());
       questBattery.setInteger(questNav.getBatteryPercent());
@@ -191,33 +174,14 @@ public class ElasticDashboard {
     driveVx.setDouble(round(speeds.vxMetersPerSecond, 2));
     driveVy.setDouble(round(speeds.vyMetersPerSecond, 2));
     driveOmega.setDouble(round(speeds.omegaRadiansPerSecond, 2));
-
-    // Shift phase detail for Teleop tab (countdown needs per-loop resolution)
-    double secsUntilNext = robotState.getSecondsUntilPhaseEnd();
-    phaseName.setString(robotState.getPhaseName());
-    phaseHubStatus.setString(robotState.isHubActive() ? "ACTIVE" : "INACTIVE");
-    phaseSecondsUntilNext.setDouble(round(secsUntilNext, 1));
-    phaseShiftNumber.setInteger(robotState.getShiftNumber());
-    // Countdown text: "3", "2", "1" in the last 3s of a shift, else empty
-    int shiftNum = robotState.getShiftNumber();
-    if (shiftNum > 0 && secsUntilNext <= 3.5 && secsUntilNext > 0) {
-      phaseCountdownText.setString(String.valueOf((int) Math.ceil(secsUntilNext)));
-    } else if (shiftNum == 0 && secsUntilNext <= 3.5 && secsUntilNext > 0) {
-      phaseCountdownText.setString("ENDING " + (int) Math.ceil(secsUntilNext));
-    } else {
-      phaseCountdownText.setString("");
-    }
   }
 
-  // Map current game phase to the matching Elastic tab name
+  // Map the robot's current mode to the matching Elastic tab name
   private String computeTabName() {
-    MatchPhaseTracker.GamePhase phase = robotState.getGamePhase();
-    if (phase == MatchPhaseTracker.GamePhase.DISABLED) {
+    if (DriverStation.isDisabled()) {
       return "Disabled";
-    } else if (phase == MatchPhaseTracker.GamePhase.AUTO) {
+    } else if (DriverStation.isAutonomous()) {
       return "Auto";
-    } else if (phase == MatchPhaseTracker.GamePhase.END_GAME) {
-      return "Endgame";
     } else {
       return "Teleop";
     }

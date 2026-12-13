@@ -2,7 +2,6 @@ package frc.robot;
 
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.wpilibj.DriverStation;
-import frc.robot.util.MatchPhaseTracker;
 import frc.robot.util.SmartLogger;
 
 // Global robot state tracker - coordinates subsystem states and robot intents
@@ -23,12 +22,8 @@ public class RobotState {
   private boolean operatorDriveLockout = false;
   // When true: QuestNav is unreliable and pose-dependent commands are blocked.
   private boolean questNavEmergencyMode = false;
-  // When true: auto shoot mode is active and ball-handling runs automatically.
-  private boolean autoShootMode = false;
   private DriverStation.Alliance alliance = DriverStation.Alliance.Blue;
 
-  // Match phase and hub active tracking
-  private final MatchPhaseTracker matchPhaseTracker = new MatchPhaseTracker();
   // Navigation state (active - used by SmartDrive)
   public enum NavigationPhase {
     NONE,           // Not navigating
@@ -38,14 +33,6 @@ public class RobotState {
   }
 
   private NavigationPhase navigationPhase = NavigationPhase.NONE;
-
-  public enum ShootingZone {
-    ALLIANCE,   // our side - shoot into hub when hub is active
-    NEUTRAL,    // mid-field - pass back during first 15s of opponent period
-    OPPONENT    // opponent side - never shoot
-  }
-
-  private ShootingZone shootingZone = ShootingZone.ALLIANCE;
 
   // Field position
   private Pose2d robotPose = new Pose2d();
@@ -108,21 +95,6 @@ public class RobotState {
         "Emergency");
   }
 
-  public boolean isAutoShootMode() { return autoShootMode; }
-
-  public void setAutoShootMode(boolean active) {
-    autoShootMode = active;
-    SmartLogger.logConsole("Auto shoot mode " + (active ? "ACTIVE" : "OFF"), "AutoShoot");
-  }
-
-  public ShootingZone getShootingZone() { return shootingZone; }
-
-  public void setShootingZone(ShootingZone zone) {
-    if (shootingZone == zone) return;
-    shootingZone = zone;
-    SmartLogger.logReplay("RobotState/ShootingZone", zone.toString());
-  }
-
   public boolean isOperatorDriveLockout() {
     return operatorDriveLockout;
   }
@@ -134,42 +106,4 @@ public class RobotState {
     this.operatorDriveLockout = operatorDriveLockout;
     SmartLogger.logReplay("RobotState/OperatorDriveLockout", operatorDriveLockout);
   }
-
-  // Updates match phase state - call once per teleop periodic loop.
-  public void updateMatchPhase() {
-    matchPhaseTracker.update();
-  }
-
-  // True if our alliance hub is currently active for scoring.
-  public boolean isHubActive() {
-    return matchPhaseTracker.isHubActive();
-  }
-
-  // True if our hub will be active within leadSeconds from now.
-  // Use to start flywheel spin-up before the window opens.
-  public boolean isHubActiveIn(double leadSeconds) {
-    return matchPhaseTracker.isHubActiveIn(leadSeconds);
-  }
-
-  // True if we should be shooting right now, accounting for lead/stop-early times.
-  // leadSeconds: start spinning up this many seconds before a window opens.
-  // stopEarlySeconds: stop feeding balls this many seconds before a window closes (flight time).
-  public boolean shouldShoot(double leadSeconds, double stopEarlySeconds) {
-    return matchPhaseTracker.shouldShoot(leadSeconds, stopEarlySeconds);
-  }
-
-  // Zone-aware shoot gate - checks match phase and current robot zone.
-  // Returns true when shooting/passing is allowed. Always true in plain teleop (no match time).
-  public boolean shouldShootInZone() {
-    return matchPhaseTracker.shouldShootInZone(shootingZone);
-  }
-
-  public MatchPhaseTracker.GamePhase getGamePhase() {
-    return matchPhaseTracker.getPhase();
-  }
-
-  public String getPhaseName()            { return matchPhaseTracker.getPhaseName(); }
-  public int getShiftNumber()             { return matchPhaseTracker.getShiftNumber(); }
-  public double getSecondsUntilPhaseEnd() { return matchPhaseTracker.getSecondsUntilPhaseEnd(); }
-  public boolean hasMatchGameData()       { return matchPhaseTracker.hasGameData(); }
 }

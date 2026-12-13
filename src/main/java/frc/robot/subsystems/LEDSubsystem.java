@@ -6,7 +6,6 @@ import edu.wpi.first.wpilibj.motorcontrol.Spark;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.RobotState;
-import frc.robot.util.MatchPhaseTracker.GamePhase;
 import frc.robot.util.SmartLogger;
 
 // Blinkin PWM LED controller. Note: PWM actuators are disabled by RoboRIO safety during robot-disabled
@@ -47,42 +46,22 @@ public class LEDSubsystem extends SubsystemBase {
     blinkin.set(choosePattern());
   }
 
-  // Returns the Blinkin value for the current game state.
-  // Priority: disabled -> auto -> endgame -> hub-last-5s -> hub-active -> last-5s -> teleop default
+  // Returns the Blinkin value for the current robot state:
+  // disabled -> LAVA, auto -> blinking alliance color, teleop -> solid alliance color.
   private double choosePattern() {
     if (!DriverStation.isEnabled()) {
       return Pattern.LAVA; // PWM is off during disabled; this is a no-op but keeps state clean
     }
 
+    double allianceColor =
+        robotState.getAlliance() == DriverStation.Alliance.Red ? Pattern.RED : Pattern.BLUE;
+
     if (DriverStation.isAutonomousEnabled()) {
-      // Blink red/off during auto so drive team knows auto is running
-      return blinkOn() ? Pattern.RED : Pattern.OFF;
+      // Blink during auto so the drive team can see auto is running
+      return blinkOn() ? allianceColor : Pattern.OFF;
     }
 
-    // Teleop states
-    GamePhase phase = robotState.getGamePhase();
-    boolean hubActive = robotState.isHubActive();
-    double secsLeft = robotState.getSecondsUntilPhaseEnd();
-
-    if (phase == GamePhase.END_GAME) {
-      return Pattern.GOLD;
-    }
-
-    if (hubActive) {
-      if (secsLeft <= 5.0) {
-        // Hub window closing - urgent blink blue/white
-        return blinkOn() ? Pattern.BLUE : Pattern.WHITE;
-      }
-      return Pattern.BLUE;
-    }
-
-    if (secsLeft <= 5.0) {
-      // Shift ending soon, hub not yet active - warn driver
-      return blinkOn() ? Pattern.RED : Pattern.ORANGE;
-    }
-
-    // Default teleop: solid red (opponent hub active or neutral zone)
-    return Pattern.RED;
+    return allianceColor;
   }
 
   // Returns true during the "on" half of the blink cycle

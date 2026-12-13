@@ -152,11 +152,7 @@ public class Robot extends LoggedRobot {
   @Override
   public void robotPeriodic() {
     CommandScheduler.getInstance().run();
-    
-    // Update match phase tracker every loop so tab switching works in all modes
-    if (robotState != null) {
-      robotState.updateMatchPhase();
-    }    
+
     // Read battery once per loop
     cachedBatteryVoltage = RobotController.getBatteryVoltage();
     
