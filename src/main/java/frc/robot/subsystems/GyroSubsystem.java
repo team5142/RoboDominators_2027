@@ -7,7 +7,7 @@ import com.ctre.phoenix6.hardware.Pigeon2;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.command2.SubsystemBase;
-import org.wpilib.telemetry.Telemetry;
+import org.littletonrobotics.junction.Logger;
 
 import frc.robot.util.SmartLogger;
 
@@ -26,12 +26,12 @@ public class GyroSubsystem extends SubsystemBase {
   public void periodic() {
     Rotation2d rotation = getRotation();
     
-    Telemetry.log("Gyro/Rotation", rotation);
-    Telemetry.log("Gyro/RotationDegrees", rotation.getDegrees());
-    Telemetry.log("Gyro/RotationRadians", rotation.getRadians());
-    Telemetry.log("Gyro/PigeonYawDegrees", pigeon.getYaw().getValueAsDouble());
-    Telemetry.log("Gyro/PigeonPitchDegrees", getPitchDegrees());
-    Telemetry.log("Gyro/PigeonRollDegrees", getRollDegrees());
+    Logger.recordOutput("Gyro/Rotation", rotation);
+    Logger.recordOutput("Gyro/RotationDegrees", rotation.getDegrees());
+    Logger.recordOutput("Gyro/RotationRadians", rotation.getRadians());
+    Logger.recordOutput("Gyro/PigeonYawDegrees", pigeon.getYaw().getValueAsDouble());
+    Logger.recordOutput("Gyro/PigeonPitchDegrees", getPitchDegrees());
+    Logger.recordOutput("Gyro/PigeonRollDegrees", getRollDegrees());
   }
 
   // Get current heading from Pigeon2.
@@ -52,19 +52,19 @@ public class GyroSubsystem extends SubsystemBase {
     pigeon.reset();
     
     if (RobotBase.isAutonomous()) {
-      Telemetry.log("Gyro/HeadingReset/Auto", true);
+      Logger.recordOutput("Gyro/HeadingReset/Auto", true);
       SmartLogger.logConsole("Pigeon reset in AUTONOMOUS mode", "Gyro");
     } else {
-      Telemetry.log("Gyro/HeadingReset/Teleop", true);
+      Logger.recordOutput("Gyro/HeadingReset/Teleop", true);
       SmartLogger.logConsole("Pigeon reset in TELEOP mode", "Gyro");
     }
     
-    Telemetry.log("Gyro/HeadingReset", true);
+    Logger.recordOutput("Gyro/HeadingReset", true);
   }
 
   // Set heading to a specific angle in degrees.
   public void setHeading(double angleDegrees) {
     pigeon.setYaw(angleDegrees);
-    Telemetry.log("Gyro/HeadingSet", angleDegrees);
+    Logger.recordOutput("Gyro/HeadingSet", angleDegrees);
   }
 }

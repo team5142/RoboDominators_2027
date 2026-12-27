@@ -11,7 +11,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import frc.robot.RobotState;
 import frc.robot.util.SmartLogger;
-import org.wpilib.telemetry.Telemetry;
+import org.littletonrobotics.junction.Logger;
 
 // Swerve drivetrain - extends CTRE's CommandSwerveDrivetrain with GyroSubsystem integration.
 // AutoPilot logic lives in commands, not here.
@@ -55,42 +55,42 @@ public class DriveSubsystem extends CommandSwerveDrivetrain {
     ChassisVelocities speeds = getRobotRelativeSpeeds();
     
     // Log chassis speeds
-    Telemetry.log("Drive/ChassisSpeed/VX", speeds.vx);
-    Telemetry.log("Drive/ChassisSpeed/VY", speeds.vy);
-    Telemetry.log("Drive/ChassisSpeed/Omega", speeds.omega);
+    Logger.recordOutput("Drive/ChassisSpeed/VX", speeds.vx);
+    Logger.recordOutput("Drive/ChassisSpeed/VY", speeds.vy);
+    Logger.recordOutput("Drive/ChassisSpeed/Omega", speeds.omega);
     
     double translationSpeed = Math.hypot(speeds.vx, speeds.vy);
-    Telemetry.log("Drive/ChassisSpeed/TranslationMagnitude", translationSpeed);
+    Logger.recordOutput("Drive/ChassisSpeed/TranslationMagnitude", translationSpeed);
     
-    Telemetry.log("Drive/GyroYawDeg", getGyroRotation().getDegrees());
-    Telemetry.log("Drive/Pose", getState().Pose);
+    Logger.recordOutput("Drive/GyroYawDeg", getGyroRotation().getDegrees());
+    Logger.recordOutput("Drive/Pose", getState().Pose);
     
     Rotation2d operatorForward = getOperatorForwardDirection();
     Pose2d currentPose = robotState.getRobotPose();
     Pose2d fieldForwardPose = new Pose2d(currentPose.getTranslation(), operatorForward);
     
-    Telemetry.log("Drive/FieldForwardDirection", fieldForwardPose);
-    Telemetry.log("Drive/FieldForwardDegrees", operatorForward.getDegrees());
+    Logger.recordOutput("Drive/FieldForwardDirection", fieldForwardPose);
+    Logger.recordOutput("Drive/FieldForwardDegrees", operatorForward.getDegrees());
 
     // Log module states every 5th cycle (not every cycle)
     if (logCounter % 5 == 0) {
       SwerveModuleVelocity[] moduleStates = getState().ModuleVelocities;
-      Telemetry.log("Drive/ModuleStates/FrontLeft/Angle", normalizeAngle(moduleStates[0].angle.getDegrees()));
-      Telemetry.log("Drive/ModuleStates/FrontLeft/Speed", moduleStates[0].velocity);
-      Telemetry.log("Drive/ModuleStates/FrontRight/Angle", normalizeAngle(moduleStates[1].angle.getDegrees()));
-      Telemetry.log("Drive/ModuleStates/FrontRight/Speed", moduleStates[1].velocity);
-      Telemetry.log("Drive/ModuleStates/BackLeft/Angle", normalizeAngle(moduleStates[2].angle.getDegrees()));
-      Telemetry.log("Drive/ModuleStates/BackLeft/Speed", moduleStates[2].velocity);
-      Telemetry.log("Drive/ModuleStates/BackRight/Angle", normalizeAngle(moduleStates[3].angle.getDegrees()));
-      Telemetry.log("Drive/ModuleStates/BackRight/Speed", moduleStates[3].velocity);
+      Logger.recordOutput("Drive/ModuleStates/FrontLeft/Angle", normalizeAngle(moduleStates[0].angle.getDegrees()));
+      Logger.recordOutput("Drive/ModuleStates/FrontLeft/Speed", moduleStates[0].velocity);
+      Logger.recordOutput("Drive/ModuleStates/FrontRight/Angle", normalizeAngle(moduleStates[1].angle.getDegrees()));
+      Logger.recordOutput("Drive/ModuleStates/FrontRight/Speed", moduleStates[1].velocity);
+      Logger.recordOutput("Drive/ModuleStates/BackLeft/Angle", normalizeAngle(moduleStates[2].angle.getDegrees()));
+      Logger.recordOutput("Drive/ModuleStates/BackLeft/Speed", moduleStates[2].velocity);
+      Logger.recordOutput("Drive/ModuleStates/BackRight/Angle", normalizeAngle(moduleStates[3].angle.getDegrees()));
+      Logger.recordOutput("Drive/ModuleStates/BackRight/Speed", moduleStates[3].velocity);
     }
     
     // Log module positions
     var modulePositions = getModulePositions();
-    Telemetry.log("Drive/ModulePositions/FrontLeft", modulePositions[0].distance);
-    Telemetry.log("Drive/ModulePositions/FrontRight", modulePositions[1].distance);
-    Telemetry.log("Drive/ModulePositions/BackLeft", modulePositions[2].distance);
-    Telemetry.log("Drive/ModulePositions/BackRight", modulePositions[3].distance);
+    Logger.recordOutput("Drive/ModulePositions/FrontLeft", modulePositions[0].distance);
+    Logger.recordOutput("Drive/ModulePositions/FrontRight", modulePositions[1].distance);
+    Logger.recordOutput("Drive/ModulePositions/BackLeft", modulePositions[2].distance);
+    Logger.recordOutput("Drive/ModulePositions/BackRight", modulePositions[3].distance);
 
     logCounter++;
   }
@@ -128,8 +128,8 @@ public class DriveSubsystem extends CommandSwerveDrivetrain {
     // Mark perspective as applied so CommandSwerveDrivetrain.periodic() won't overwrite it.
     m_hasAppliedOperatorPerspective = true;
 
-    Telemetry.log("Drive/OperatorPerspectiveLocked", true);
-    Telemetry.log("Drive/OperatorPerspectiveForward", fieldDirection.getDegrees());
+    Logger.recordOutput("Drive/OperatorPerspectiveLocked", true);
+    Logger.recordOutput("Drive/OperatorPerspectiveForward", fieldDirection.getDegrees());
 
     SmartLogger.logConsole("Operator perspective locked to: " + fieldDirection.getDegrees() + " deg", "Drive");
   }
@@ -182,7 +182,7 @@ public class DriveSubsystem extends CommandSwerveDrivetrain {
   public void lockWheels() {
     SwerveRequest.SwerveDriveBrake lockRequest = new SwerveRequest.SwerveDriveBrake();
     setControl(lockRequest);
-    Telemetry.log("Drive/WheelsLocked", true);
+    Logger.recordOutput("Drive/WheelsLocked", true);
   }
   
   private double normalizeAngle(double angleDegrees) {

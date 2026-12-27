@@ -127,11 +127,16 @@ This is the **opposite of 2026**. Without a fix, a blue robot would drive backwa
 
 ### Before competition
 - [ ] Find out whether the SystemCore's built-in Wi-Fi network has to be turned off for competition, and how. We left it on as a backup connection during bring-up. The onboard gyro is unused (we use the Pigeon 2), so it needs nothing.
+- [ ] **IP conflict:** on the radio network the SystemCore is at `10.51.42.200`, the same address the QuestNav headset used in 2026. Change one of them before QuestNav comes back. Use `robot.local` (or `10.51.42.200`) in AdvantageScope. `10.51.42.2`, the old roboRIO address, has nothing on it.
 - [ ] CAN bus termination: measure yellow to green with power off. It should read about 60 Ω. Intermittent "CAN message is stale" warnings on random Talon FX IDs were seen on the first drive.
 
 ### Code / testing
 - [x] **First test on blocks:** the wheels drive and steer properly, and the alliance flip works (Blue → 180°, Red → 0°, per the console).
 - [ ] Still to check: the START (Menu) re-zero, and a gentle drive on the floor.
+- [x] **AdvantageKit Stage A (logging only)** — v27.0.0-beta-1. `Robot` now extends `LoggedRobot`, and `Telemetry.log` calls went back to `Logger.recordOutput`. Logs save to `/home/systemcore/logs` on the SystemCore (2026 was `/home/lvuser/logs`). Tested on the robot: it drives the same, live data shows in AdvantageScope, metadata shows RoboDominators_2027 / Osprey, and the .wpilog downloads.
+  - AdvantageScope setup: Robot Address `10.51.42.200` (radio) or `robot.local`; Robot Log Path `/home/systemcore/logs`.
+  - The lab internet couldn't download AdvantageKit, so we installed it from `maven_offline.zip` (in `Downloads\2027-beta-setup`) into `C:\Users\Public\wpilib\2027\maven`. Other laptops need the same zip or a good internet connection.
+- [ ] AdvantageKit Stage B: the IO-layer retrofit, which enables replay and simulation. Decide with the students whether to wrap CTRE's `SwerveDrivetrain` or switch to AdvantageKit's swerve template.
 - [x] Silenced the "Default teleopPeriodic() method... Override me!" console message with an empty `teleopPeriodic()` in `Robot.java`. Delete that method to get the reminder back.
 - [ ] Simulator not run (it opens a GUI window).
 - [ ] `DriveSubsystem` still logs `robotState.getRobotPose()`, which stays at (0, 0) until the pose estimator comes back.

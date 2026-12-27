@@ -2,27 +2,35 @@ package frc.robot;
 
 import org.wpilib.system.RobotController;
 import org.wpilib.driverstation.DriverStationErrors;
-import org.wpilib.framework.TimedRobot;
+import org.wpilib.framework.RobotBase;
 import org.wpilib.system.Timer;
 import org.wpilib.command2.CommandScheduler;
 import java.util.HashMap;
 import java.util.Map;
-import org.wpilib.telemetry.Telemetry;
+import org.littletonrobotics.junction.LoggedRobot;
+import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.networktables.NT4Publisher;
+import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
 import frc.robot.util.SmartLogger;
 
 /*
  * Main robot class - runs on boot, manages all modes (auto/teleop/utility), 20ms loop.
  *
- * DRIVE-ONLY for the 2027 bring-up: this is a plain TimedRobot with no AdvantageKit
- * logging setup and no autonomous routine. Autonomous mode is allowed but does nothing.
- * The parked code (autos, vision, QuestNav, dashboard) is in src/holding.
+ * DRIVE-ONLY for the 2027 bring-up: no autonomous routine yet. Autonomous mode is allowed
+ * but does nothing. The parked code (autos, vision, QuestNav, dashboard) is in src/holding.
+ *
+ * Logging uses AdvantageKit (LoggedRobot + Logger.recordOutput). On the real robot every
+ * logged value is saved to a .wpilog file you can open in AdvantageScope, and is also
+ * published live over NetworkTables. In simulation it is only published live.
+ * The subsystems do not use AdvantageKit's IO layers yet, so logs can be viewed but
+ * not replayed.
  *
  * WPILib 2027 renamed the mode methods: robotInit() is gone (that setup now goes in the
  * constructor), the "Init" methods are now "Start" (teleopInit -> teleopStart), and
  * test mode is now called utility mode.
  */
-public class Robot extends TimedRobot {
+public class Robot extends LoggedRobot {
 
   private RobotContainer robotContainer;
   private RobotState robotState;
@@ -43,21 +51,38 @@ public class Robot extends TimedRobot {
     String teamNumber = "5142";
     String robotName = "Osprey";
 
+    /*
+     * Start AdvantageKit before anything else logs, so nothing is missed.
+     * On the robot, logs are saved to the SystemCore's internal storage at
+     * /home/systemcore/logs. (On the 2026 roboRIO this was /home/lvuser/logs.)
+     * To download them, set AdvantageScope's "Robot Log Path" preference to this
+     * same folder. CTRE's own .hoot logs (if turned on above) go there too.
+     */
+    Logger.recordMetadata("ProjectName", projectName);
+    Logger.recordMetadata("TeamNumber", teamNumber);
+    Logger.recordMetadata("RobotName", robotName);
+    if (RobotBase.isReal()) {
+      Logger.addDataReceiver(new WPILOGWriter("/home/systemcore/logs"));
+      Logger.setVendorLogDirectory("/home/systemcore/logs/");
+    }
+    Logger.addDataReceiver(new NT4Publisher());
+    Logger.start();
+
     // Log every command start/finish/interrupt so logs show exactly what ran and when
     CommandScheduler.getInstance().onCommandInitialize(cmd -> {
       int count = commandCounts.getOrDefault(cmd.getName(), 0) + 1;
       commandCounts.put(cmd.getName(), count);
-      Telemetry.log("Commands/" + cmd.getName(), true);
+      Logger.recordOutput("Commands/" + cmd.getName(), true);
     });
     CommandScheduler.getInstance().onCommandFinish(cmd -> {
       int count = Math.max(0, commandCounts.getOrDefault(cmd.getName(), 0) - 1);
       commandCounts.put(cmd.getName(), count);
-      Telemetry.log("Commands/" + cmd.getName(), count > 0);
+      Logger.recordOutput("Commands/" + cmd.getName(), count > 0);
     });
     CommandScheduler.getInstance().onCommandInterrupt(cmd -> {
       int count = Math.max(0, commandCounts.getOrDefault(cmd.getName(), 0) - 1);
       commandCounts.put(cmd.getName(), count);
-      Telemetry.log("Commands/" + cmd.getName(), count > 0);
+      Logger.recordOutput("Commands/" + cmd.getName(), count > 0);
     });
 
     String initMsg = projectName + " " + teamNumber + " - " + robotName + "\n"
@@ -89,11 +114,11 @@ public class Robot extends TimedRobot {
     }
 
     // Log battery voltage
-    Telemetry.log("Battery/Voltage", cachedBatteryVoltage);
+    Logger.recordOutput("Battery/Voltage", cachedBatteryVoltage);
 
     // Check brownout
     boolean brownedOut = RobotController.isBrownedOut();
-    Telemetry.log("Robot/BrownedOut", brownedOut);
+    Logger.recordOutput("Robot/BrownedOut", brownedOut);
     if (brownedOut && !lastBrownout) {
       SmartLogger.logConsoleError("BROWNOUT DETECTED");
     }
@@ -137,7 +162,7 @@ public class Robot extends TimedRobot {
       robotState.setMode(RobotState.Mode.DISABLED);
     }
 
-    Telemetry.log("Robot/Mode", "DISABLED");
+    Logger.recordOutput("Robot/Mode", "DISABLED");
     SmartLogger.logConsole("Robot DISABLED");
   }
 
@@ -151,7 +176,7 @@ public class Robot extends TimedRobot {
     robotState.setEnabled(true);
     robotState.setMode(RobotState.Mode.ENABLED_AUTO);
 
-    Telemetry.log("Robot/Mode", "AUTO");
+    Logger.recordOutput("Robot/Mode", "AUTO");
     SmartLogger.logConsole(">>> AUTONOMOUS MODE STARTED (no autos in drive-only bring-up) <<<", "Auto Start", 15);
   }
 
@@ -166,11 +191,11 @@ public class Robot extends TimedRobot {
     robotState.setEnabled(true);
     robotState.setMode(RobotState.Mode.ENABLED_TELEOP);
 
-    Telemetry.log("Robot/Mode", "TELEOP");
+    Logger.recordOutput("Robot/Mode", "TELEOP");
     double gyroYaw = robotContainer.driveSubsystem.getGyroRotation().getDegrees();
     var teleopStartPose = robotContainer.driveSubsystem.getState().Pose;
-    Telemetry.log("Transition/TeleopStartGyroYawDeg", gyroYaw);
-    Telemetry.log("Transition/TeleopStartPose", teleopStartPose);
+    Logger.recordOutput("Transition/TeleopStartGyroYawDeg", gyroYaw);
+    Logger.recordOutput("Transition/TeleopStartPose", teleopStartPose);
     SmartLogger.logConsole(">>> TELEOP started | gyro=" + String.format("%.1f", gyroYaw) + " deg | pose=" + SmartLogger.formatPose(teleopStartPose));
   }
 
@@ -190,13 +215,13 @@ public class Robot extends TimedRobot {
       robotState.setMode(RobotState.Mode.TEST);
     }
 
-    Telemetry.log("Robot/Mode", "TEST");
+    Logger.recordOutput("Robot/Mode", "TEST");
     SmartLogger.logConsole("UTILITY (test) mode started");
   }
 
   @Override
   public void simulationStart() {
-    Telemetry.log("Robot/Mode", "SIMULATION");
+    Logger.recordOutput("Robot/Mode", "SIMULATION");
     SmartLogger.logConsole("Simulation mode started");
   }
 

@@ -7,7 +7,7 @@ import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.XboxController;
 import org.wpilib.framework.RobotBase;
-import org.wpilib.telemetry.Telemetry;
+import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.JoystickButton;
 import frc.robot.commands.drive.DriveWithJoysticks;
@@ -111,8 +111,8 @@ public class RobotContainer {
 
     // Publish slow-changing fields at 10Hz - alliance/station don't change every loop
     if (periodicCounter % 5 == 0) {
-      Telemetry.log("Robot/IsRedAlliance", robotState.getAlliance() == Alliance.RED);
-      Telemetry.log("Robot/StationNumber", MatchState.getLocation().orElse(1));
+      Logger.recordOutput("Robot/IsRedAlliance", robotState.getAlliance() == Alliance.RED);
+      Logger.recordOutput("Robot/StationNumber", MatchState.getLocation().orElse(1));
     }
   }
 

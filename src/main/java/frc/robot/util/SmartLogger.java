@@ -2,26 +2,25 @@ package frc.robot.util;
 
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.telemetry.Telemetry;
+import org.littletonrobotics.junction.Logger;
 
 /*
- * Unified logging utility - routes to the console (System.out) or to WPILib Telemetry.
- * Console output is controlled by configure(); Telemetry is always on.
+ * Unified logging utility - routes to the console (System.out) or to AdvantageKit's Logger.
+ * Console output is controlled by configure(); AdvantageKit logging is always on.
  *
- * Telemetry publishes to NetworkTables under /Telemetry, so AdvantageScope or Elastic
- * can show the values live. (In 2026 this went to AdvantageKit's Logger; AdvantageKit
- * is not in the 2027 build yet.)
+ * AdvantageKit saves values to the .wpilog file and publishes them live over
+ * NetworkTables (under /AdvantageKit), so AdvantageScope or Elastic can show them.
  */
 public class SmartLogger {
 
   private static boolean s_consoleEnabled = true;
 
-  // Configure console logging (Telemetry always logs regardless)
+  // Configure console logging (AdvantageKit always logs regardless)
   public static void configure(boolean enableConsole) {
     s_consoleEnabled = enableConsole;
 
     String configMessage = "Console: " + (s_consoleEnabled ? "ENABLED" : "DISABLED") + "\n" +
-                          "Telemetry: ALWAYS ENABLED";
+                          "AdvantageKit: ALWAYS ENABLED (set up in Robot.java)";
     logConsole(configMessage, "SmartLogger Config");
   }
   
@@ -50,29 +49,29 @@ public class SmartLogger {
     System.err.println(message); // Always print errors regardless of s_consoleEnabled
   }
   
-  // Replay logging (ALWAYS logs to Telemetry - no flag check!)
+  // Replay logging (ALWAYS logs to AdvantageKit - no flag check!)
   public static void logReplay(String key, String value) {
-    Telemetry.log(key, value);
+    Logger.recordOutput(key, value);
   }
   
   public static void logReplay(String key, double value) {
-    Telemetry.log(key, value);
+    Logger.recordOutput(key, value);
   }
   
   public static void logReplay(String key, boolean value) {
-    Telemetry.log(key, value);
+    Logger.recordOutput(key, value);
   }
   
   public static void logReplay(String key, Pose2d value) {
-    Telemetry.log(key, value);
+    Logger.recordOutput(key, value);
   }
   
   public static void logReplay(String key, Pose3d value) {
-    Telemetry.log(key, value);
+    Logger.recordOutput(key, value);
   }
   
   public static void logReplay(String key, double[] value) {
-    Telemetry.log(key, value);
+    Logger.recordOutput(key, value);
   }
 
   public static String formatPose(Pose2d pose) {
