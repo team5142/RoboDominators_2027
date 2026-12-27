@@ -120,13 +120,19 @@ This is the **opposite of 2026**. Without a fix, a blue robot would drive backwa
 ## Known open items / not yet done
 
 ### In person with the robot (in this order)
-- [ ] **Flash the SystemCore** to 2027.1.0-beta (`.llupdate` in `Downloads\2027-beta-setup`), set team 5142.
-- [ ] **Install the CANivore package** on the SystemCore: http://robot.local → "Add Package" → `canivore-usb_1.18_systemcoreos_27.1.ipk`. Without it the CANivore will not work on the SystemCore.
-- [ ] **Flash all CTRE devices to firmware 27.0.X** with Phoenix Tuner X Preview: CANivore, 8 Krakens, 4 CANcoders, Pigeon 2. The easiest way is to plug the CANivore straight into the laptop over USB.
-- [ ] Deploy the code, then do the drive checks below.
+- [x] **Flash the SystemCore** to 2027.1.0-beta (`.llupdate` in `Downloads\2027-beta-setup`), set team 5142. *Done over the SystemCore's Wi-Fi (172.30.0.1). USB only worked afterward, with a USB-A to USB-C cable.*
+- [x] **Install the CANivore package** on the SystemCore: http://robot.local → "Add Package" → `canivore-usb_1.18_systemcoreos_27.1.ipk`. Without it the CANivore will not work on the SystemCore. *It shows in the SystemCore's package manager, not as a home-screen card.*
+- [x] **Flash all CTRE devices** with Phoenix Tuner X Preview: CANivore → **26.70.0.0** (its newest; there is no 27 for the CANivore), Krakens/CANcoders/Pigeon → **27.0.0.0**. *The bus went red whenever the CANivore powered up until we removed an extra terminator we had added after the 4th swerve module. Tuner then showed 17 devices (IDs 20–23 are last year's turret/flywheel motors, unused by this code).*
+- [x] Deploy the code. *Done over USB, with internet on Wi-Fi at the same time.*
+
+### Before competition
+- [ ] Find out whether the SystemCore's built-in Wi-Fi network has to be turned off for competition, and how. We left it on as a backup connection during bring-up. The onboard gyro is unused (we use the Pigeon 2), so it needs nothing.
+- [ ] CAN bus termination: measure yellow to green with power off. It should read about 60 Ω. Intermittent "CAN message is stale" warnings on random Talon FX IDs were seen on the first drive.
 
 ### Code / testing
-- [ ] **Not tested on the robot yet.** Flash SystemCore, deploy, then check: each module turns the right way, forward is forward on both alliances, the START re-zero works, and there are no CAN errors on the CANivore.
+- [x] **First test on blocks:** the wheels drive and steer properly, and the alliance flip works (Blue → 180°, Red → 0°, per the console).
+- [ ] Still to check: the START (Menu) re-zero, and a gentle drive on the floor.
+- [x] Silenced the "Default teleopPeriodic() method... Override me!" console message with an empty `teleopPeriodic()` in `Robot.java`. Delete that method to get the reminder back.
 - [ ] Simulator not run (it opens a GUI window).
 - [ ] `DriveSubsystem` still logs `robotState.getRobotPose()`, which stays at (0, 0) until the pose estimator comes back.
 - [ ] `FieldUtil` and the poses in `Constants` are still in **2026 blue-corner-origin coordinates**. We kept them on purpose, and they need converting before any auto or vision work.

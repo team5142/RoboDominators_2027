@@ -174,6 +174,15 @@ public class Robot extends TimedRobot {
     SmartLogger.logConsole(">>> TELEOP started | gyro=" + String.format("%.1f", gyroYaw) + " deg | pose=" + SmartLogger.formatPose(teleopStartPose));
   }
 
+  /*
+   * Teleop driving is handled by the default command on the drive subsystem,
+   * so there is nothing to do here. This empty method only exists to stop
+   * WPILib printing "Default teleopPeriodic() method... Override me!" in the
+   * Driver Station console. To get that reminder back, delete this method.
+   */
+  @Override
+  public void teleopPeriodic() {}
+
   @Override
   public void utilityStart() {
     CommandScheduler.getInstance().cancelAll();
