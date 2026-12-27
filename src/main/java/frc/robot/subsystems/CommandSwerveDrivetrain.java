@@ -1,6 +1,6 @@
 package frc.robot.subsystems;
 
-import static edu.wpi.first.units.Units.*;
+import static org.wpilib.units.Units.*;
 
 import java.util.function.Supplier;
 
@@ -10,18 +10,16 @@ import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.Notifier;
-import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Subsystem;
-import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.system.Notifier;
+import org.wpilib.system.RobotController;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Subsystem;
+import org.wpilib.command2.sysid.SysIdRoutine;
 
 import frc.robot.generated.TunerConstants.TunerSwerveDrivetrain;
 
@@ -33,9 +31,8 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     private Notifier m_simNotifier = null; // Background thread for simulation
     private double m_lastSimTime;
 
-    // Alliance perspective - defines "forward" direction for field-relative driving
-    private static final Rotation2d kBlueAlliancePerspectiveRotation = Rotation2d.kZero; // Blue faces 0deg
-    private static final Rotation2d kRedAlliancePerspectiveRotation = Rotation2d.k180deg; // Red faces 180deg
+    // Alliance perspective - defines "forward" direction for field-relative driving.
+    // Set once from the alliance in periodic() below (CTRE: blue = 180deg, red = 0deg).
     protected boolean m_hasAppliedOperatorPerspective = false; // Track if perspective set
 
     // SysId characterization requests - used to find motor PID/FF gains
@@ -53,7 +50,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
             state -> SignalLogger.writeString("SysIdTranslation_State", state.toString()) // Log to CTRE
         ),
         new SysIdRoutine.Mechanism(
-            output -> setControl(m_translationCharacterization.withVolts(output)),
+            output -> setControl(m_translationCharacterization.withVoltage(output)),
             null,
             this
         )
@@ -68,7 +65,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
             state -> SignalLogger.writeString("SysIdSteer_State", state.toString())
         ),
         new SysIdRoutine.Mechanism(
-            volts -> setControl(m_steerCharacterization.withVolts(volts)),
+            volts -> setControl(m_steerCharacterization.withVoltage(volts)),
             null,
             this
         )
@@ -97,7 +94,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     // Constructor - initializes swerve drivetrain from Tuner X constants
     public CommandSwerveDrivetrain(
-        SwerveDrivetrainConstants drivetrainConstants,
+        SwerveDrivetrainConstants<?> drivetrainConstants,
         SwerveModuleConstants<?, ?, ?>... modules
     ) {
         super(drivetrainConstants, modules);
@@ -108,7 +105,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     // Constructor with custom odometry update rate (default: 250Hz CAN FD, 100Hz CAN 2.0)
     public CommandSwerveDrivetrain(
-        SwerveDrivetrainConstants drivetrainConstants,
+        SwerveDrivetrainConstants<?> drivetrainConstants,
         double odometryUpdateFrequency,
         SwerveModuleConstants<?, ?, ?>... modules
     ) {
@@ -120,7 +117,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     // Constructor with custom odometry and vision standard deviations for pose estimator tuning
     public CommandSwerveDrivetrain(
-        SwerveDrivetrainConstants drivetrainConstants,
+        SwerveDrivetrainConstants<?> drivetrainConstants,
         double odometryUpdateFrequency,
         Matrix<N3, N1> odometryStandardDeviation, // [x, y, theta] trust for wheel odometry
         Matrix<N3, N1> visionStandardDeviation, // [x, y, theta] trust for vision measurements
@@ -149,17 +146,13 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     @Override
     public void periodic() {
-        // Apply alliance-specific field orientation (blue = 0deg, red = 180deg)
+        // Apply alliance-specific field orientation (CTRE 2027: blue = 180deg, red = 0deg)
         // This ensures "forward" always points toward opponent alliance wall
         // Apply alliance perspective once at startup - do not reapply every loop.
-        // DriveSubsystem.setOperatorPerspectiveForward() handles updates when needed.
+        // DriveSubsystem.setOperatorForwardDirectionCustom() handles updates when needed.
         if (!m_hasAppliedOperatorPerspective) {
-            DriverStation.getAlliance().ifPresent(allianceColor -> {
-                setOperatorPerspectiveForward(
-                    allianceColor == Alliance.Red
-                        ? kRedAlliancePerspectiveRotation
-                        : kBlueAlliancePerspectiveRotation
-                );
+            MatchState.getAlliance().ifPresent(allianceColor -> {
+                setOperatorForwardDirection(allianceColor);
                 m_hasAppliedOperatorPerspective = true;
             });
         }

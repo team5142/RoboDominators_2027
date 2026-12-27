@@ -1,7 +1,7 @@
 package frc.robot;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.wpilibj.DriverStation;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.driverstation.Alliance;
 import frc.robot.util.SmartLogger;
 
 // Global robot state tracker - coordinates subsystem states and robot intents
@@ -22,7 +22,7 @@ public class RobotState {
   private boolean operatorDriveLockout = false;
   // When true: QuestNav is unreliable and pose-dependent commands are blocked.
   private boolean questNavEmergencyMode = false;
-  private DriverStation.Alliance alliance = DriverStation.Alliance.Blue;
+  private Alliance alliance = Alliance.BLUE;
 
   // Navigation state (active - used by SmartDrive)
   public enum NavigationPhase {
@@ -60,7 +60,7 @@ public class RobotState {
 
   public Mode getMode() { return mode; }
 
-  public void setAlliance(DriverStation.Alliance alliance) {
+  public void setAlliance(Alliance alliance) {
     if (this.alliance == alliance) {
       return;
     }
@@ -68,7 +68,7 @@ public class RobotState {
     SmartLogger.logReplay("RobotState/Alliance", alliance.toString());
   }
 
-  public DriverStation.Alliance getAlliance() { return alliance; }
+  public Alliance getAlliance() { return alliance; }
 
   public void setEnabled(boolean enabled) {
     this.enabled = enabled;

@@ -1,18 +1,18 @@
 package frc.robot;
 
-import static edu.wpi.first.units.Units.*;
+import static org.wpilib.units.Units.*;
 
 import com.ctre.phoenix6.configs.*;
 import com.ctre.phoenix6.signals.*;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.ClosedLoopOutputType;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.SteerFeedbackType;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.units.measure.*;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.util.UnitConversions;
+import org.wpilib.units.measure.*;
 
 public final class Constants {
   private Constants() {}
@@ -25,9 +25,9 @@ public final class Constants {
   // Swerve drivetrain hardware config and PID tuning
   public static final class Swerve {
     // Robot dimensions (from Tuner X)
-    public static final double TRACK_WIDTH_METERS = Units.inchesToMeters(19.5);
-    public static final double WHEEL_BASE_METERS = Units.inchesToMeters(19.5);
-    public static final double WHEEL_RADIUS_METERS = Units.inchesToMeters(2.0);
+    public static final double TRACK_WIDTH_METERS = UnitConversions.inchesToMeters(19.5);
+    public static final double WHEEL_BASE_METERS = UnitConversions.inchesToMeters(19.5);
+    public static final double WHEEL_RADIUS_METERS = UnitConversions.inchesToMeters(2.0);
 
     // Max speeds
     public static final double MAX_TRANSLATION_SPEED_MPS = 5.21;
@@ -180,34 +180,34 @@ public final class Constants {
     public static final double[] ODOMETRY_STD_DEVS = {1.0, 1.0, 1.0};
 
     // PhotonVision Back Left (mounted on back, angled forward-left 135 degrees, tilted back 15 degrees)
-    public static final double BACK_LEFT_PV_X_METERS = Units.inchesToMeters(-11.5);
-    public static final double BACK_LEFT_PV_Y_METERS = Units.inchesToMeters(10.0);
-    public static final double BACK_LEFT_PV_Z_METERS = Units.inchesToMeters(8.0);
+    public static final double BACK_LEFT_PV_X_METERS = UnitConversions.inchesToMeters(-11.5);
+    public static final double BACK_LEFT_PV_Y_METERS = UnitConversions.inchesToMeters(10.0);
+    public static final double BACK_LEFT_PV_Z_METERS = UnitConversions.inchesToMeters(8.0);
     public static final double BACK_LEFT_PV_ROLL_DEG = 0.0;
     public static final double BACK_LEFT_PV_PITCH_DEG = 15.0;
     public static final double BACK_LEFT_PV_YAW_DEG = 135.0;
     public static final double BACK_LEFT_PV_FOV_DEG = 100.0;
 
     // PhotonVision Back Right (mounted on back, angled forward-right 225 degrees, tilted back 15 degrees)
-    public static final double BACK_RIGHT_PV_X_METERS = Units.inchesToMeters(-11.5);
-    public static final double BACK_RIGHT_PV_Y_METERS = Units.inchesToMeters(-10.0);
-    public static final double BACK_RIGHT_PV_Z_METERS = Units.inchesToMeters(8.0);
+    public static final double BACK_RIGHT_PV_X_METERS = UnitConversions.inchesToMeters(-11.5);
+    public static final double BACK_RIGHT_PV_Y_METERS = UnitConversions.inchesToMeters(-10.0);
+    public static final double BACK_RIGHT_PV_Z_METERS = UnitConversions.inchesToMeters(8.0);
     public static final double BACK_RIGHT_PV_ROLL_DEG = 0.0;
     public static final double BACK_RIGHT_PV_PITCH_DEG = 15.0;
     public static final double BACK_RIGHT_PV_YAW_DEG = 225.0;
     public static final double BACK_RIGHT_PV_FOV_DEG = 100.0;
 
     // PhotonVision Object Detection (front right corner, driver view camera)
-    public static final double OBJ_CAMERA_X_METERS = Units.inchesToMeters(12.0);
-    public static final double OBJ_CAMERA_Y_METERS = Units.inchesToMeters(5.5);
-    public static final double OBJ_CAMERA_Z_METERS = Units.inchesToMeters(9.75);
+    public static final double OBJ_CAMERA_X_METERS = UnitConversions.inchesToMeters(12.0);
+    public static final double OBJ_CAMERA_Y_METERS = UnitConversions.inchesToMeters(5.5);
+    public static final double OBJ_CAMERA_Z_METERS = UnitConversions.inchesToMeters(9.75);
     public static final double OBJ_CAMERA_ROLL_DEG = 0.0;
     public static final double OBJ_CAMERA_PITCH_DEG = 0.0;
     public static final double OBJ_CAMERA_YAW_DEG = 0.0;
     public static final double OBJ_CAMERA_FOV_DEG = 120.0;
     
     // Game piece height for object detection distance calculation (update when 2026 game piece is known)
-    public static final double GAME_PIECE_HEIGHT_METERS = Units.inchesToMeters(6.0);
+    public static final double GAME_PIECE_HEIGHT_METERS = UnitConversions.inchesToMeters(6.0);
     
     public static final double MIN_TARGET_AREA_PERCENT = 0.1;
     public static final double MAX_TARGET_DISTANCE_METERS = 5.0;
@@ -216,9 +216,9 @@ public final class Constants {
   // QuestNav SLAM sensor (USB/Ethernet connected IMU with visual odometry)
   public static final class QuestNav {
     // Measured 2026-03-02: 10.79in back, 11.88in left, 20.28in up. Facing backward (yaw 180).
-    public static final double QUEST_X_METERS = Units.inchesToMeters(-10.79);
-    public static final double QUEST_Y_METERS = Units.inchesToMeters(10.88);
-    public static final double QUEST_Z_METERS = Units.inchesToMeters(20.28);
+    public static final double QUEST_X_METERS = UnitConversions.inchesToMeters(-10.79);
+    public static final double QUEST_Y_METERS = UnitConversions.inchesToMeters(10.88);
+    public static final double QUEST_Z_METERS = UnitConversions.inchesToMeters(20.28);
     public static final double QUEST_YAW_DEG = 180.0;
 
     // Failover timing (switch to Pigeon if QuestNav disconnects)
@@ -444,13 +444,13 @@ public final class Constants {
   //   12.481 ─────────────────────────────── 16.511  OPPONENT ALLIANCE ZONE (red)
   //
   public static final class Field {
-    public static final double FIELD_LENGTH_METERS = Units.inchesToMeters(650.12); // 2026 AndyMark perimeter
-    public static final double FIELD_WIDTH_METERS  = Units.inchesToMeters(316.64);
+    public static final double FIELD_LENGTH_METERS = UnitConversions.inchesToMeters(650.12); // 2026 AndyMark perimeter
+    public static final double FIELD_WIDTH_METERS  = UnitConversions.inchesToMeters(316.64);
     // Alliance zone: 158.60in from each alliance wall.
-    public static final double ALLIANCE_ZONE_LENGTH_METERS = Units.inchesToMeters(158.60);
+    public static final double ALLIANCE_ZONE_LENGTH_METERS = UnitConversions.inchesToMeters(158.60);
     // Neutral zone: 120in each side of the center line (240in total), full field width.
     // The gap between ALLIANCE_ZONE_LENGTH and NEUTRAL_ZONE_LOW_X is the hub/bump/trench dead zone.
-    public static final double NEUTRAL_ZONE_HALF_LENGTH_METERS = Units.inchesToMeters(120.0);
+    public static final double NEUTRAL_ZONE_HALF_LENGTH_METERS = UnitConversions.inchesToMeters(120.0);
     public static final double NEUTRAL_ZONE_LOW_X_METERS  = (FIELD_LENGTH_METERS / 2.0) - NEUTRAL_ZONE_HALF_LENGTH_METERS;
     public static final double NEUTRAL_ZONE_HIGH_X_METERS = (FIELD_LENGTH_METERS / 2.0) + NEUTRAL_ZONE_HALF_LENGTH_METERS;
   }
@@ -466,14 +466,14 @@ public final class Constants {
     // Bump no-shoot zone: 73in x 47in rectangle centered on each hub.
     // Auto shoot is suppressed when the robot is inside this area — the tilted surface
     // makes accurate shots unreliable and the robot is too close for any shot profile.
-    public static final double BUMP_HALF_WIDTH_X_METERS = Units.inchesToMeters(73.0 / 2.0);
-    public static final double BUMP_HALF_WIDTH_Y_METERS = Units.inchesToMeters(47.0 / 2.0);
+    public static final double BUMP_HALF_WIDTH_X_METERS = UnitConversions.inchesToMeters(73.0 / 2.0);
+    public static final double BUMP_HALF_WIDTH_Y_METERS = UnitConversions.inchesToMeters(47.0 / 2.0);
   }
 
   // Hub opening geometry
   public static final class HubOpening {
-    public static final double OPENING_HEIGHT_METERS = Units.inchesToMeters(72.0);
-    public static final double OPENING_WIDTH_METERS = Units.inchesToMeters(41.0);
+    public static final double OPENING_HEIGHT_METERS = UnitConversions.inchesToMeters(72.0);
+    public static final double OPENING_WIDTH_METERS = UnitConversions.inchesToMeters(41.0);
     public static final double OPENING_HALF_WIDTH_METERS = OPENING_WIDTH_METERS / 2.0;
 
     public static final Pose3d BLUE_HUB_OPENING_CENTER = new Pose3d(

@@ -1,7 +1,7 @@
 package frc.robot.util;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import frc.robot.Constants;
 
 // Shared field-mirroring math. Poses are authored on the blue alliance side;
