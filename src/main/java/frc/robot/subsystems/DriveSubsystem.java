@@ -10,6 +10,7 @@ import org.wpilib.driverstation.Alliance;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import frc.robot.RobotState;
+import frc.robot.util.FieldUtil;
 import frc.robot.util.SmartLogger;
 import org.littletonrobotics.junction.Logger;
 
@@ -110,13 +111,12 @@ public class DriveSubsystem extends CommandSwerveDrivetrain {
    * makes "forward" on the stick mean downfield. Used by the START button, and while
    * disabled whenever the Driver Station reports a new alliance.
    *
-   * In 2027, WPILib and CTRE measure field angles with +X pointing toward the BLUE
-   * alliance wall - the opposite of the 2026 code. So downfield is 180 deg for blue and
-   * 0 deg for red. The gyro heading and the operator "forward" are set to the same angle,
-   * which is what makes pushing the stick forward drive the robot downfield.
+   * The gyro heading and the operator "forward" are set to the same angle, which is
+   * what makes pushing the stick forward drive the robot downfield. Which angle that
+   * is depends on our field coordinates - see FieldUtil.downfieldAngle().
    */
   public void setHeadingToDownfield(Alliance alliance) {
-    Rotation2d downfield = alliance == Alliance.RED ? Rotation2d.ZERO : Rotation2d.k180deg;
+    Rotation2d downfield = FieldUtil.downfieldAngle(alliance);
     setGyroHeading(downfield);
     setOperatorForwardDirectionCustom(downfield);
   }

@@ -2,29 +2,35 @@ package frc.robot.subsystems;
 
 import static frc.robot.Constants.Vision.*;
 
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.SwerveModulePosition;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
-import edu.wpi.first.wpilibj.smartdashboard.Field2d;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.RobotState;
 import frc.robot.subsystems.pose.PoseInitializer;
 import frc.robot.subsystems.pose.QuestNavFusion;
-import frc.robot.subsystems.pose.PoseValidator;
 import org.littletonrobotics.junction.Logger;
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.wpilibj.Timer;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.system.Timer;
 import frc.robot.Constants;
+import frc.robot.util.FieldUtil;
 import frc.robot.util.SmartLogger;
-import edu.wpi.first.wpilibj.DriverStation;
 
-// Fuses odometry + QuestNav - Two modes: COMP_SEED (match) vs SHOP_RESUME (practice)
+/*
+ * Fuses wheel odometry + QuestNav into one best-guess robot pose
+ * ("PoseEstimator/EstimatedPose" in AdvantageScope).
+ *
+ * This is a SEPARATE estimator from CTRE's built-in odometry ("Drive/Pose"), so
+ * Drive/Pose never shows QuestNav corrections - it is wheels + Pigeon only.
+ *
+ * Two modes: COMP_SEED (match) vs SHOP_RESUME (practice). During the 2027 bring-up
+ * only SHOP_RESUME is available - see PoseInitializer. The auto chooser, auto-start
+ * preview and the Elastic "Field" widget come back with the autos and dashboard.
+ */
 public class PoseEstimatorSubsystem extends SubsystemBase {
   
   private final SwerveDrivePoseEstimator poseEstimator;
@@ -32,11 +38,9 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
   private final RobotState robotState;
   private final DriveSubsystem driveSubsystem;
   private final QuestNavSubsystem questNavSubsystem;
-  private TagVisionSubsystem tagVisionSubsystem;
   
   private final PoseInitializer initializer;
   private final QuestNavFusion questNavFusion;
-  private final PoseValidator validator;
   
   private boolean hasEverBeenEnabled = false;
   private RobotState.Mode lastMode = RobotState.Mode.DISABLED;
@@ -46,8 +50,6 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
   private static final int LOG_SKIP_CYCLES = 4;
   // Incremented every time the pose is hard-reset. Consumers can watch this to invalidate cached state.
   private int seedGeneration = 0;
-
-  private final Field2d field = new Field2d();
 
   private double lastUpdateTime = 0.0;
   private double lastQuestNavFusionTime = 0.0;
@@ -60,9 +62,6 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
   private int initAttempts = 0;
   private static final int MAX_INIT_ATTEMPTS = 250; // 5 seconds @ 50Hz
   private boolean initTimeoutLogged = false; // suppress repeated timeout spam
-
-  // Tracks the auto name that was last seeded so we can detect chooser changes while disabled.
-  private String lastSeededAutoName = null;
 
   public PoseEstimatorSubsystem(
       DriveSubsystem driveSubsystem,
@@ -83,20 +82,8 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
 
     this.questNavFusion = new QuestNavFusion(questNavSubsystem, driveSubsystem, poseEstimator, this);
     this.initializer = new PoseInitializer(questNavSubsystem);
-    this.validator = new PoseValidator();
     
-    SmartDashboard.putData("Field", field);
     SmartLogger.logConsole("PoseEstimatorSubsystem initialized", "Pose");
-  }
-  
-  public void setTagVisionSubsystem(TagVisionSubsystem tagVisionSubsystem) {
-    this.tagVisionSubsystem = tagVisionSubsystem;
-  }
-
-  public void setAutoChooser(SendableChooser<String> autoChooser) {
-    initializer.setAutoChooser(autoChooser);
-    validator.setAutoChooser(autoChooser);
-    validator.setPoseInitializer(initializer);
   }
 
   public void addVisionMeasurement(Pose2d visionPose, double timestampSeconds, int tagCount) {
@@ -122,7 +109,7 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
     }
 
     poseEstimator.addVisionMeasurement(visionPose, timestampSeconds, stdDevs);
-    lastUpdateTime = Timer.getFPGATimestamp();
+    lastUpdateTime = Timer.getTimestamp();
 
     Logger.recordOutput("PoseEstimator/VisionMeasurement", visionPose);
     Logger.recordOutput("PoseEstimator/VisionTagCount", tagCount);
@@ -196,10 +183,7 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
     SmartLogger.logConsole("Validation configured: COMP_SEED", "Pose");
     
     // Mark as initialized (prevent PoseInitializer from re-initing)
-    // Also sync lastSeededAutoName so the auto-change detector doesn't immediately
-    // flip init back to WAITING and override this manual seed with the auto start pose.
     initializer.setInitState(PoseInitializer.InitializationState.INITIALIZED);
-    lastSeededAutoName = initializer.getSelectedAutoName();
     SmartLogger.logConsole("Initialization state set", "Pose");
     
     // Consolidated logging (avoid duplicates)
@@ -231,20 +215,13 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
     return initializer.isInitialized();
   }
 
-  // Returns the starting pose for a named auto, flipped for Red alliance if needed.
-  // Same logic used for PathPlanner autos — auto commands call this so they don't need hardcoded poses.
-  public Pose2d getStartPoseForAutoName(String name) {
-    boolean isRed = robotState.getAlliance() == edu.wpi.first.wpilibj.DriverStation.Alliance.Red;
-    return initializer.getStartPoseForAutoName(name, isRed);
-  }
-
   // Called at teleopInit to re-seed gyro and field perspective from auto end pose.
   // Without this, field orientation is stale if auto ended at a different heading.
   public void onTeleopInit() {
     Pose2d currentPose = getEstimatedPose();
     Rotation2d heading = currentPose.getRotation();
     driveSubsystem.setGyroHeading(heading);
-    driveSubsystem.setOperatorPerspectiveForward(getDriverDownfieldAngle());
+    driveSubsystem.setOperatorForwardDirectionCustom(getDriverDownfieldAngle());
     Logger.recordOutput("Transition/TeleopInitPose", currentPose);
     Logger.recordOutput("Transition/TeleopInitHeadingDeg", heading.getDegrees());
     SmartLogger.logConsole("Teleop init: gyro seeded to " + String.format("%.1f", heading.getDegrees())
@@ -266,23 +243,9 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
     poseEstimator.update(driveSubsystem.getGyroRotation(), driveSubsystem.getModulePositions());
     
     if (robotState.getMode() == RobotState.Mode.DISABLED) {
-      // 5Hz is enough for dashboard readiness display and auto-change detection
+      // 5Hz is enough for the readiness display
       if (logCounter % 10 == 0) {
         initializer.updateReadiness();
-
-        // If the auto chooser selection changes while disabled, reset init so the pose
-        // estimator and Quest re-seed to the new auto's start position immediately.
-        // This lets the driver see the correct robot position on the field in Elastic
-        // before enabling, and change autos freely with live position updates.
-        if (initializer.isInitialized()) {
-          String currentAutoName = initializer.getSelectedAutoName();
-          if (currentAutoName != null && !currentAutoName.equals(lastSeededAutoName)) {
-            SmartLogger.logConsole("Auto changed: '" + lastSeededAutoName + "' -> '" + currentAutoName + "' - re-seeding", "Pose");
-            Logger.recordOutput("PoseEstimator/AutoChangedReseed", currentAutoName);
-            initializer.setInitState(PoseInitializer.InitializationState.WAITING);
-            initAttempts = 0;
-          }
-        }
       }
     }
     
@@ -306,14 +269,12 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
           questNavFusion.onManualSeed(initResult.pose);
           currentInitMode = Constants.QuestNav.InitMode.COMP_SEED;
 
-          // Set driver perspective: always downfield (0 on blue, 180 on red)
-          driveSubsystem.setOperatorPerspectiveForward(getDriverDownfieldAngle());
+          // Set driver perspective: always downfield (see FieldUtil.downfieldAngle)
+          driveSubsystem.setOperatorForwardDirectionCustom(getDriverDownfieldAngle());
 
           SmartLogger.logConsole("COMP_SEED: Quest seeded to " + SmartLogger.formatPose(initResult.pose), "Pose");
           Logger.recordOutput("PoseEstimator/InitMode", "COMP_SEED");
           Logger.recordOutput("QuestNav/Seeded", true);
-          lastSeededAutoName = initializer.getSelectedAutoName();
-          Logger.recordOutput("Auto/SeededAutoName", lastSeededAutoName != null ? lastSeededAutoName : "");
         } else {
           // SHOP_RESUME mode (practice/testing)
           questNavSubsystem.enterResumeMode();
@@ -324,21 +285,18 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
 
           // Seed the Pigeon to Quest's reported heading so CTRE field-centric math is correct.
           // Quest SLAM heading = actual physical robot heading (unanchored but self-consistent).
-          // After seeding, perspective = allianceDownfield so forward always points toward Red wall.
+          // After seeding, perspective = downfield for our alliance, so pushing the stick
+          // forward drives away from our driver station.
           Rotation2d questHeading = initResult.pose.getRotation();
-          // Cache once - reads DriverStation.getAlliance() which is a network call
           Rotation2d downfield = getDriverDownfieldAngle();
           driveSubsystem.setGyroHeading(questHeading);
-          driveSubsystem.setOperatorPerspectiveForward(downfield);
+          driveSubsystem.setOperatorForwardDirectionCustom(downfield);
           resetPose(initResult.pose, questHeading, driveSubsystem.getModulePositions());
 
           SmartLogger.logConsole("SHOP_RESUME: questHeading=" + String.format("%.1f", questHeading.getDegrees())
               + " perspective=" + String.format("%.1f", downfield.getDegrees()), "Pose");
           Logger.recordOutput("PoseEstimator/InitMode", "SHOP_RESUME");
           Logger.recordOutput("QuestNav/Seeded", false);
-          // Track the current auto so a change to a DIFFERENT auto still triggers re-seed,
-          // but staying on the same auto does not re-seed every 200ms.
-          lastSeededAutoName = initializer.getSelectedAutoName();
         }
         
         Logger.recordOutput("PoseEstimator/InitReason", initResult.reason);
@@ -351,7 +309,7 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
           SmartLogger.logConsoleError("========== INITIALIZATION TIMEOUT ==========");
           SmartLogger.logConsoleError("Waited 5 seconds, no valid pose found!");
           SmartLogger.logConsoleError("Diagnostics:");
-          SmartLogger.logConsoleError("  FMS attached: " + DriverStation.isFMSAttached());
+          SmartLogger.logConsoleError("  FMS attached: " + org.wpilib.driverstation.RobotState.isFMSAttached());
           SmartLogger.logConsoleError("  Quest tracking: " + questNavSubsystem.isTracking());
           SmartLogger.logConsoleError("  Quest has pose: " + questNavSubsystem.getRobotPose().isPresent());
           
@@ -376,34 +334,6 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
     Pose2d currentPose = getEstimatedPose();
     robotState.setRobotPose(currentPose);
     
-    // Update field pose every loop (required for Elastic Field widget)
-    field.setRobotPose(currentPose);
-    // QuestNav overlay and Target only updated when needed - reduces Field2d serialization cost
-    if (logCounter % 5 == 0) {
-      questNavSubsystem.getRobotPose().ifPresent(questPose -> {
-        field.getObject("QuestNav").setPose(questPose);
-      });
-
-      // Show the auto start target while disabled so the driver can confirm the robot
-      // is in the right spot before enabling. Marker disappears once enabled.
-      if (robotState.getMode() == RobotState.Mode.DISABLED) {
-        String autoName = initializer.getSelectedAutoName();
-        boolean isRed = robotState.getAlliance() == edu.wpi.first.wpilibj.DriverStation.Alliance.Red;
-        Pose2d autoTarget = autoName != null ? initializer.getStartPoseForAutoName(autoName, isRed) : null;
-        if (autoTarget != null) {
-          field.getObject("AutoTarget").setPose(autoTarget);
-        } else {
-          field.getObject("AutoTarget").setPoses(); // clear marker
-        }
-      } else {
-        field.getObject("AutoTarget").setPoses(); // clear once enabled
-      }
-
-      // Clear navigation target marker when not navigating (throttled same as other field objects)
-      if (robotState.getNavigationPhase() == RobotState.NavigationPhase.NONE) {
-        field.getObject("Target").setPoses();
-      }
-    }
     
     double poseChange = currentPose.getTranslation().getDistance(lastPose.getTranslation());
     lastPose = currentPose;
@@ -411,13 +341,6 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
     Logger.recordOutput("PoseEstimator/EstimatedPose", currentPose);
     Logger.recordOutput("PoseEstimator/InitState", initializer.getInitState().toString());
     Logger.recordOutput("PoseEstimator/CurrentInitMode", currentInitMode != null ? currentInitMode.toString() : "NONE");
-
-    // Publish flat pose values for the HTML dashboard (throttled to 10Hz)
-    if (logCounter % 5 == 0) {
-      SmartDashboard.putNumber("Robot/PoseX", currentPose.getX());
-      SmartDashboard.putNumber("Robot/PoseY", currentPose.getY());
-      SmartDashboard.putNumber("Robot/Heading", currentPose.getRotation().getDegrees());
-    }
 
     if (logCounter % (LOG_SKIP_CYCLES + 1) == 0) {
       Logger.recordOutput("PoseEstimator/PoseChangeMeters", poseChange);
@@ -442,7 +365,7 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
   }
   
   public double getTimeSinceLastUpdate() {
-    return Timer.getFPGATimestamp() - lastUpdateTime;
+    return Timer.getTimestamp() - lastUpdateTime;
   }
 
   public double getLastQuestNavMeasurementTimestamp() {
@@ -450,11 +373,11 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
   }
 
   public double getTimeSinceLastQuestNavFusion() {
-    return Timer.getFPGATimestamp() - lastQuestNavFusionTime;
+    return Timer.getTimestamp() - lastQuestNavFusionTime;
   }
 
   public void notifyQuestNavFusionOccurred(double measurementTimestamp) {
-    lastQuestNavFusionTime = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
+    lastQuestNavFusionTime = org.wpilib.system.Timer.getTimestamp();
     lastQuestNavMeasurementTimestamp = measurementTimestamp;
     lastUpdateTime = lastQuestNavFusionTime;
     
@@ -479,7 +402,7 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
       SmartLogger.logConsole("Current pose: " + SmartLogger.formatPose(currentPose), "Pose");
       SmartLogger.logConsole("Current heading: " + String.format("%.1f deg", currentPose.getRotation().getDegrees()), "Pose");
       
-      driveSubsystem.setOperatorPerspectiveForward(currentPose.getRotation());
+      driveSubsystem.setOperatorForwardDirectionCustom(currentPose.getRotation());
       
       Logger.recordOutput("PoseEstimator/AutoToTeleopTransition", true);
       Logger.recordOutput("PoseEstimator/TransitionPose", currentPose);
@@ -507,11 +430,18 @@ public class PoseEstimatorSubsystem extends SubsystemBase {
     return questNavFusion.forceAcceptMeasurement();
   }
 
-  // Returns the downfield direction from the driver's perspective.
-  // Blue driver faces +X (0 deg), Red driver faces -X (180 deg).
+  // The downfield direction for our alliance (see FieldUtil.downfieldAngle).
   private Rotation2d getDriverDownfieldAngle() {
-    boolean isRed = DriverStation.getAlliance().orElse(DriverStation.Alliance.Blue)
-        == DriverStation.Alliance.Red;
-    return Rotation2d.fromDegrees(isRed ? 180.0 : 0.0);
+    return FieldUtil.downfieldAngle(robotState.getAlliance());
+  }
+
+  /*
+   * Turns the estimated pose to a new heading without moving it. Call this right after
+   * changing the Pigeon heading (like the START button does). Without it, the estimator
+   * would see the Pigeon suddenly jump and think the robot spun in place.
+   */
+  public void resetHeading(Rotation2d heading) {
+    Pose2d current = getEstimatedPose();
+    resetPose(new Pose2d(current.getTranslation(), heading), heading, driveSubsystem.getModulePositions());
   }
 }

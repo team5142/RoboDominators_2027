@@ -103,6 +103,8 @@ This is the **opposite of 2026**. Without a fix, a blue robot would drive backwa
 - **`RobotContainer.setHeadingWhileDisabled()`** — called every loop from `periodic()`. While the robot is **disabled**, it calls `setHeadingToDownfield` whenever the alliance from the Driver Station changes. You only need to point the robot downfield and pick the alliance in the DS.
 - **START (MENU) button** — re-runs `setHeadingToDownfield(robotState.getAlliance())` for a manual re-zero.
 
+*Update (Part 3):* the downfield angle now lives in one place, `FieldUtil.downfieldAngle()`, and follows the switch `Constants.Field.USE_2026_FIELD_COORDINATES` (currently `false` = 2027). Confirmed against the WPILib 2027 changelog and CTRE 27, which gives blue 180° and red 0°.
+
 ### Other code edits
 - **`RobotContainer.java`**
   - Xbox controller deadbands set to 0 (`setLeftX/LeftY/RightXDeadband(0.0)`). 2027 adds a default 0.1 deadband; without this we'd get two deadbands stacked. Only `DriveWithJoysticks`' `JOYSTICK_DEADBAND` (0.05) applies now.
@@ -117,6 +119,37 @@ This is the **opposite of 2026**. Without a fix, a blue robot would drive backwa
 
 ---
 
+## Part 3 — QuestNav fusion back, in 2027 field coordinates (2026-12-27)
+
+### QuestNav library (built ourselves)
+- QuestNav has no published 2027 library yet. We built `questnavlib` **2027-1.0.0-dev** from their open pull request #251. Steps: generate the protobuf files (protoc 23.4 + QuickBuf 1.4 plugin), then build and install into `C:\Users\Public\wpilib\2027\maven`. `vendordeps/questnavlib.json` points at it.
+- **It only exists on Jordan's laptop.** Other laptops can't build this code until QuestNav publishes a 2027 release, or until the same local build is repeated there. Swap in their official release when it comes out.
+- The headset app stays on **2026-3.0.0-beta**. It works with the 2027 library.
+
+### Code brought back from `src/holding`
+- `QuestNavSubsystem`, `PoseEstimatorSubsystem`, `pose/QuestNavFusion`, `pose/PoseInitializer`, `QuestNavFusionTest`, ported to 2027 names.
+- Removed until the autos return: the auto chooser, COMP_SEED (seed to the auto's start pose), the auto-change re-seed, and the Elastic Field widget. `PoseValidator` stays parked. Only **SHOP_RESUME** works now: at boot, the pose starts from the Quest's own tracking, and the Pigeon heading is set from the Quest.
+- **The fused pose is `PoseEstimator/EstimatedPose`.** `Drive/Pose` is CTRE's wheels + Pigeon odometry and never sees QuestNav. It was the same in 2026.
+
+### Field coordinates
+- **One switch:** `Constants.Field.USE_2026_FIELD_COORDINATES`.
+  - `true` = 2026: origin at the blue corner, +X toward red; downfield is blue 0°, red 180°.
+  - `false` = 2027: origin at field center, +X toward blue; downfield is blue 180°, red 0°.
+  - **Now `false`.**
+- `FieldUtil.downfieldAngle()` is the only place that picks downfield. It's used by START, the boot heading, the pose estimator and CTRE's startup default. CTRE's own `setOperatorForwardDirection(Alliance)` only knows 2027.
+- The QuestNav app always reports **2026** coordinates, using its own tag map on the headset. `QuestNavSubsystem` converts with a half-turn around the field center (`x → L/2 − x`, `y → W/2 − y`, heading + 180°) whenever the switch says 2027. Poses sent to the headset are converted back. `QuestNavFieldFrameTest` checks the math. The headset's web page keeps showing 2026 numbers; that's expected.
+- When QuestNav releases a 2027 app that reports center-origin poses, set `QUEST_APP_USES_2026_FIELD_FRAME = false`.
+- **AdvantageScope must match:** Preferences → Coordinate System → **"Center/Red (Systemcore)"** for 2027, or **Blue Wall** for 2026.
+
+### Other edits
+- START also turns the pose estimator to the new heading (`PoseEstimatorSubsystem.resetHeading`), so it doesn't read the Pigeon jump as the robot spinning.
+- Once QuestNav has set the pose, an alliance change while disabled only flips stick-forward. It no longer overwrites the Pigeon heading.
+
+### Tested on the robot (2026-12-27)
+- In 2026 coordinates first, then in 2027. Drives correctly. Blue operator perspective 180°, field center reads (0, 0). EstimatedPose and the QuestNav ghost follow each other closely. The Quest finds its field position right away from AprilTags. Red 1 checked too: forward flips and the heading doesn't jump.
+
+---
+
 ## Known open items / not yet done
 
 ### In person with the robot (in this order)
@@ -127,19 +160,27 @@ This is the **opposite of 2026**. Without a fix, a blue robot would drive backwa
 
 ### Before competition
 - [ ] Find out whether the SystemCore's built-in Wi-Fi network has to be turned off for competition, and how. We left it on as a backup connection during bring-up. The onboard gyro is unused (we use the Pigeon 2), so it needs nothing.
-- [ ] **IP conflict:** on the radio network the SystemCore is at `10.51.42.200`, the same address the QuestNav headset used in 2026. Change one of them before QuestNav comes back. Use `robot.local` (or `10.51.42.200`) in AdvantageScope. `10.51.42.2`, the old roboRIO address, has nothing on it.
+- [x] **Done 2026-12-27: the SystemCore now has a static `10.51.42.2`.** AdvantageScope is set to `10.51.42.2` and sees the robot. The QuestNav headset can take an automatic .200+ address again with no clash. Remaining: check FIRST's 2027 networking docs before the first event (below). *Background:* the SystemCore was at `10.51.42.200`. The radio's automatic (DHCP) range starts at .200, so whichever device asks first gets it; our code doesn't set it. The QuestNav headset used the same address in 2026. Before QuestNav comes back, give the SystemCore a fixed `10.51.42.2`. The QuestNav app looks for the robot there, and it avoids the clash. Set it on the SystemCore web page → Configure → Network Interface Configuration → ETH0 → Static (IP 10.51.42.2, netmask /24, gateway 10.51.42.1); keep USB plugged in as a backup when saving. Check FIRST's 2027 networking docs before the first event to confirm static 10.TE.AM.2 is still the recommended setup. The same page has the "Enable wlan0 access point" checkbox, which turns the SystemCore's own Wi-Fi on and off.
 - [ ] CAN bus termination: measure yellow to green with power off. It should read about 60 Ω. Intermittent "CAN message is stale" warnings on random Talon FX IDs were seen on the first drive.
 
 ### Code / testing
 - [x] **First test on blocks:** the wheels drive and steer properly, and the alliance flip works (Blue → 180°, Red → 0°, per the console).
-- [ ] Still to check: the START (Menu) re-zero, and a gentle drive on the floor.
+- [x] The START (Menu) re-zero works, and so does a floor drive.
+- [x] Safety checks: unplugging the controller stops the robot; unplugging the laptop from the radio disables it; enabling autonomous does nothing (no autos exist yet).
+- [x] Power-cycle test: the code auto-starts and the heading is set while disabled (Red 1 → 0.0°).
+- [x] Odometry: a measured 3.000 m straight drive was reported as 2.981 m (0.6% error, good).
+- [ ] **Known issue, gyro drift on fast spins:** 1 slow turn = 0.2° error (good), but 5 turns = +20.4° and +21.2° (repeatable, about 4°/turn). Likely vibration or Pigeon mounting, not wheels: the Pigeon measures the frame directly. Accepted for now on this older robot. To check later: 5 *slow* turns. If that's good, tighten or re-mount the Pigeon (ID 14) and check whether the problem module shakes the frame when spinning.
 - [x] **AdvantageKit Stage A (logging only)** — v27.0.0-beta-1. `Robot` now extends `LoggedRobot`, and `Telemetry.log` calls went back to `Logger.recordOutput`. Logs save to `/home/systemcore/logs` on the SystemCore (2026 was `/home/lvuser/logs`). Tested on the robot: it drives the same, live data shows in AdvantageScope, metadata shows RoboDominators_2027 / Osprey, and the .wpilog downloads.
-  - AdvantageScope setup: Robot Address `10.51.42.200` (radio) or `robot.local`; Robot Log Path `/home/systemcore/logs`.
+  - AdvantageScope setup: Robot Address `10.51.42.2` (static, see above) or `robot.local`; Robot Log Path `/home/systemcore/logs`.
   - The lab internet couldn't download AdvantageKit, so we installed it from `maven_offline.zip` (in `Downloads\2027-beta-setup`) into `C:\Users\Public\wpilib\2027\maven`. Other laptops need the same zip or a good internet connection.
 - [ ] AdvantageKit Stage B: the IO-layer retrofit, which enables replay and simulation. Decide with the students whether to wrap CTRE's `SwerveDrivetrain` or switch to AdvantageKit's swerve template.
 - [x] Silenced the "Default teleopPeriodic() method... Override me!" console message with an empty `teleopPeriodic()` in `Robot.java`. Delete that method to get the reminder back.
 - [ ] Simulator not run (it opens a GUI window).
-- [ ] `DriveSubsystem` still logs `robotState.getRobotPose()`, which stays at (0, 0) until the pose estimator comes back.
-- [ ] `FieldUtil` and the poses in `Constants` are still in **2026 blue-corner-origin coordinates**. We kept them on purpose, and they need converting before any auto or vision work.
+- [x] `robotState.getRobotPose()` is now set by the pose estimator (it was stuck at (0, 0)).
+- [ ] `FieldUtil.mirrorPoseForRed` and the poses in `Constants` (starting positions, hub, zones) are still in **2026 blue-corner-origin coordinates**. We kept them on purpose, and they need converting before any auto or vision work. Most will be replaced by the 2027 game's field data. In 2027, the red mirror is `(-x, -y, heading + 180°)`.
+- [ ] QuestNav checks for the students: 5-turn spin (EstimatedPose holds heading, Drive/Pose drifts); unplug the headset while driving (smooth fallback to odometry); power cycle (pose comes back without START); push the robot while disabled, then enable (the estimate should return to the ghost). The last one tests whether the 2026 fusion "teleport gate" rejects the Quest's AprilTag jumps.
+- [ ] Check which tag layout the headset uses (AprilTag tab). The default is **welded**; our field constants are **AndyMark**.
+- [ ] `Constants.QuestNav`: the comment says the Quest is 11.88 in left, but the code uses 10.88. Measure and fix.
+- [ ] COMP_SEED and `SetStartingPoseCommand` need 2027 starting positions.
 - [ ] Parked code in `src/holding/` comes back one piece at a time. See `src/holding/README.md`.
-- [ ] Vendordeps with no 2027 builds yet: PathPlanner, PhotonVision, QuestNav, AdvantageKit, BLine, Autopilot.
+- [ ] Vendordeps with no 2027 builds yet: PathPlanner, PhotonVision, AdvantageKit (Stage A uses the beta), BLine, Autopilot. QuestNav: our local build (see Part 3).

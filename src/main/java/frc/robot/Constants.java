@@ -221,6 +221,12 @@ public final class Constants {
     public static final double QUEST_Z_METERS = UnitConversions.inchesToMeters(20.28);
     public static final double QUEST_YAW_DEG = 180.0;
 
+    // The QuestNav headset app (2026-3.0.0-beta) reports poses with the 2026 field origin
+    // (blue corner, +X toward red). If the robot code runs in 2027 coordinates (see
+    // Field.USE_2026_FIELD_COORDINATES), QuestNavSubsystem converts them. Set false once
+    // the app reports the 2027 frame itself.
+    public static final boolean QUEST_APP_USES_2026_FIELD_FRAME = true;
+
     // Failover timing (switch to Pigeon if QuestNav disconnects)
     public static final double MAX_QUESTNAV_DISCONNECT_TIME_SECONDS = 0.5;
     public static final double MAX_ANGULAR_RATE_DEG_PER_SEC = 720.0;
@@ -444,6 +450,20 @@ public final class Constants {
   //   12.481 ─────────────────────────────── 16.511  OPPONENT ALLIANCE ZONE (red)
   //
   public static final class Field {
+    /*
+     * WHICH FIELD COORDINATES THE ROBOT CODE USES
+     *
+     *   true  = 2026 coordinates: origin at the BLUE driver station corner, +X points
+     *           toward the RED wall. Downfield is 0 deg for blue, 180 deg for red.
+     *           Matches the QuestNav app, our 2026 poses, and AdvantageScope's 2026 field.
+     *   false = 2027 coordinates: origin at the CENTER of the field, +X points toward
+     *           the BLUE wall. Downfield is 180 deg for blue, 0 deg for red.
+     *
+     * We run in 2026 coordinates until QuestNav fusion is proven to work, then switch.
+     * FieldUtil.downfieldAngle() and QuestNavSubsystem both follow this switch.
+     */
+    public static final boolean USE_2026_FIELD_COORDINATES = false;
+
     public static final double FIELD_LENGTH_METERS = UnitConversions.inchesToMeters(650.12); // 2026 AndyMark perimeter
     public static final double FIELD_WIDTH_METERS  = UnitConversions.inchesToMeters(316.64);
     // Alliance zone: 158.60in from each alliance wall.

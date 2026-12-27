@@ -22,6 +22,7 @@ import org.wpilib.command2.Subsystem;
 import org.wpilib.command2.sysid.SysIdRoutine;
 
 import frc.robot.generated.TunerConstants.TunerSwerveDrivetrain;
+import frc.robot.util.FieldUtil;
 
 // CTRE Phoenix 6 swerve drivetrain wrapper - extends auto-generated TunerSwerveDrivetrain
 // Implements WPILib Subsystem interface for command-based programming
@@ -146,13 +147,14 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     @Override
     public void periodic() {
-        // Apply alliance-specific field orientation (CTRE 2027: blue = 180deg, red = 0deg)
+        // Apply alliance-specific field orientation (angle comes from FieldUtil.downfieldAngle,
+        // which follows our 2026/2027 field-coordinate switch - CTRE's own default is 2027-only)
         // This ensures "forward" always points toward opponent alliance wall
         // Apply alliance perspective once at startup - do not reapply every loop.
         // DriveSubsystem.setOperatorForwardDirectionCustom() handles updates when needed.
         if (!m_hasAppliedOperatorPerspective) {
             MatchState.getAlliance().ifPresent(allianceColor -> {
-                setOperatorForwardDirection(allianceColor);
+                setOperatorForwardDirectionCustom(FieldUtil.downfieldAngle(allianceColor));
                 m_hasAppliedOperatorPerspective = true;
             });
         }

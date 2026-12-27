@@ -13,15 +13,18 @@ import org.wpilib.command2.button.JoystickButton;
 import frc.robot.commands.drive.DriveWithJoysticks;
 import frc.robot.subsystems.DriveSubsystem;
 import frc.robot.subsystems.GyroSubsystem;
+import frc.robot.subsystems.PoseEstimatorSubsystem;
+import frc.robot.subsystems.QuestNavSubsystem;
+import frc.robot.util.FieldUtil;
 import frc.robot.util.SmartLogger;
 
 /*
  * Wires up robot hardware, controllers, and commands.
  *
- * DRIVE-ONLY for the 2027 bring-up: this is just the swerve drivetrain, the Pigeon gyro,
- * and the driver controller. Autos, vision, QuestNav, the pose estimator, LEDs, the
- * operator controller and the drive-to-pose buttons are parked in src/holding (see the
- * README there) and come back one at a time.
+ * 2027 bring-up: the swerve drivetrain, the Pigeon gyro, the driver controller, and
+ * QuestNav fused into the pose estimator. Autos, PhotonVision, LEDs, the operator
+ * controller and the drive-to-pose buttons are parked in src/holding (see the README
+ * there) and come back one at a time.
  */
 public class RobotContainer {
   // === CONFIGURATION ===
@@ -37,6 +40,8 @@ public class RobotContainer {
   final RobotState robotState;
   final GyroSubsystem gyro;
   final DriveSubsystem driveSubsystem;
+  final QuestNavSubsystem questNav;
+  final PoseEstimatorSubsystem poseEstimator;
 
   private int periodicCounter = 0;
 
@@ -51,13 +56,15 @@ public class RobotContainer {
 
     gyro = new GyroSubsystem();
     driveSubsystem = new DriveSubsystem(this.robotState, gyro);
+    questNav = new QuestNavSubsystem();
+    poseEstimator = new PoseEstimatorSubsystem(driveSubsystem, this.robotState, questNav);
 
     updateAllianceFromDriverStation();
 
     configureDefaultCommands();
     configureButtonBindings();
 
-    SmartLogger.logConsole("RobotContainer initialized - drive-only bring-up", "Init Complete", 5);
+    SmartLogger.logConsole("RobotContainer initialized - drive + QuestNav bring-up", "Init Complete", 5);
   }
 
   // Set default commands (run when subsystems idle)
@@ -94,11 +101,18 @@ public class RobotContainer {
      * DriveSubsystem.setHeadingToDownfield() sets both the Pigeon gyro heading and the
      * operator "forward" to downfield for our alliance - see the comment there.
      *
-     * Before the bring-up, START ran SetStartingPoseCommand, which also re-seeded the
-     * pose estimator and QuestNav. Those are parked, so for now only the heading is set.
+     * The pose estimator's heading is turned to match, so it doesn't see the Pigeon
+     * jump. With QuestNav tracking, the heading already comes from the Quest at boot, so
+     * START should only be needed when QuestNav is not working.
+     *
+     * In 2026, START ran SetStartingPoseCommand, which seeded the whole pose to a fixed
+     * starting spot. That needs the 2027 starting positions, so it is still parked.
      */
     new JoystickButton(driverController, XboxController.Button.MENU.value)
-        .onTrue(Commands.runOnce(() -> driveSubsystem.setHeadingToDownfield(robotState.getAlliance())));
+        .onTrue(Commands.runOnce(() -> {
+          driveSubsystem.setHeadingToDownfield(robotState.getAlliance());
+          poseEstimator.resetHeading(FieldUtil.downfieldAngle(robotState.getAlliance()));
+        }));
   }
 
   public void periodic() {
@@ -129,10 +143,14 @@ public class RobotContainer {
    * match - once when the Driver Station first reports an alliance, and again whenever
    * the alliance changes (e.g. switching the DS station from Blue 1 to Red 1).
    *
-   * Without this, the Pigeon starts at 0 deg on boot. In 2027 field angles, 0 deg means
-   * facing the blue wall, so on blue the robot would think it was facing backward and
+   * Without this, the Pigeon starts at 0 deg on boot. When 0 deg is not downfield for
+   * our alliance (see FieldUtil.downfieldAngle), the robot would think it was facing the wrong way and
    * field-centric driving would be reversed until someone pressed START. (In 2026 the
    * auto-preview code did this job; it is parked with the autos.)
+   *
+   * Once the pose estimator has started from QuestNav, the Pigeon already holds the
+   * Quest's real heading, which is better than assuming the robot faces downfield. Then
+   * only the stick "forward" direction is updated for the new alliance.
    */
   private void setHeadingWhileDisabled() {
     if (!RobotBase.isDisabled()) {
@@ -140,7 +158,11 @@ public class RobotContainer {
     }
     MatchState.getAlliance().ifPresent(alliance -> {
       if (alliance != headingSetForAlliance) {
-        driveSubsystem.setHeadingToDownfield(alliance);
+        if (poseEstimator.isInitialized()) {
+          driveSubsystem.setOperatorForwardDirectionCustom(FieldUtil.downfieldAngle(alliance));
+        } else {
+          driveSubsystem.setHeadingToDownfield(alliance);
+        }
         headingSetForAlliance = alliance;
       }
     });

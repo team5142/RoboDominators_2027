@@ -2,13 +2,13 @@ package frc.robot.subsystems.pose;
 
 import static frc.robot.Constants.QuestNav.*;
 
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
 import frc.robot.Constants;
 import frc.robot.subsystems.DriveSubsystem;
 import frc.robot.subsystems.QuestNavSubsystem;
@@ -77,7 +77,7 @@ public class QuestNavFusion {
       return;
     }
     
-    double currentTime = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
+    double currentTime = org.wpilib.system.Timer.getTimestamp();
     
     // These reset every loop so AKit always has fresh values for the accepted/rejected case.
     // HealthState is cheap (string enum) so always log it; others are throttled below.
@@ -254,9 +254,9 @@ public class QuestNavFusion {
   // estimator directly to Quest and transition back to UNVALIDATED for revalidation.
   // This handles odometry drift without disabling the teleport gate.
   private void checkUnhealthyRecovery(Pose2d questPose) {
-    ChassisSpeeds speeds = driveSubsystem.getRobotRelativeSpeeds();
-    double linearSpeed = Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond);
-    double angularSpeed = Math.abs(speeds.omegaRadiansPerSecond);
+    ChassisVelocities speeds = driveSubsystem.getRobotRelativeSpeeds();
+    double linearSpeed = Math.hypot(speeds.vx, speeds.vy);
+    double angularSpeed = Math.abs(speeds.omega);
     boolean stopped = linearSpeed < REACQUIRE_STOPPED_LINEAR_THRESHOLD
         && angularSpeed < REACQUIRE_STOPPED_ANGULAR_THRESHOLD;
 
@@ -420,9 +420,9 @@ public class QuestNavFusion {
   }
 
   private boolean isMovingFast() {
-    ChassisSpeeds speeds = driveSubsystem.getRobotRelativeSpeeds();
-    double linearSpeed = Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond);
-    double angularSpeed = Math.abs(speeds.omegaRadiansPerSecond);
+    ChassisVelocities speeds = driveSubsystem.getRobotRelativeSpeeds();
+    double linearSpeed = Math.hypot(speeds.vx, speeds.vy);
+    double angularSpeed = Math.abs(speeds.omega);
 
     return linearSpeed > MAX_LINEAR_SPEED_FOR_FUSION_MPS
         || angularSpeed > MAX_ANGULAR_SPEED_FOR_FUSION_RAD_PER_SEC;
@@ -444,9 +444,9 @@ public class QuestNavFusion {
     double questDeltaXY = questPose.getTranslation().getDistance(lastAcceptedQuestPose.getTranslation());
     double questDeltaTheta = Math.abs(questPose.getRotation().minus(lastAcceptedQuestPose.getRotation()).getRadians());
 
-    ChassisSpeeds speeds = driveSubsystem.getRobotRelativeSpeeds();
-    double odomDeltaXY = Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond) * dt;
-    double odomDeltaTheta = Math.abs(speeds.omegaRadiansPerSecond) * dt;
+    ChassisVelocities speeds = driveSubsystem.getRobotRelativeSpeeds();
+    double odomDeltaXY = Math.hypot(speeds.vx, speeds.vy) * dt;
+    double odomDeltaTheta = Math.abs(speeds.omega) * dt;
 
     double questMetric = questDeltaXY + questDeltaTheta * DIVERGENCE_ANGULAR_WEIGHT;
     double odomMetric = odomDeltaXY + odomDeltaTheta * DIVERGENCE_ANGULAR_WEIGHT;
@@ -488,7 +488,7 @@ public class QuestNavFusion {
 
   private void startValidation(Pose2d initialQuestPose, double timestamp) {
     validationInProgress = true;
-    validationStartTime = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
+    validationStartTime = org.wpilib.system.Timer.getTimestamp();
     
     if (validationMode == Constants.QuestNav.InitMode.COMP_SEED && expectedSeedPose != null) {
       validationSeedPose = expectedSeedPose;
@@ -532,9 +532,9 @@ public class QuestNavFusion {
   }
 
   private Matrix<N3, N1> getHealthAwareTrust(double age) {
-    ChassisSpeeds speeds = driveSubsystem.getRobotRelativeSpeeds();
-    double linearSpeed = Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond);
-    double angularSpeed = Math.abs(speeds.omegaRadiansPerSecond);
+    ChassisVelocities speeds = driveSubsystem.getRobotRelativeSpeeds();
+    double linearSpeed = Math.hypot(speeds.vx, speeds.vy);
+    double angularSpeed = Math.abs(speeds.omega);
 
     double baseXY, baseTheta;
     if (linearSpeed < 0.05 && angularSpeed < 0.05) {
@@ -584,7 +584,7 @@ public class QuestNavFusion {
   }
 
   public void notifyEstimatorReset() {
-    lastResetTime = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
+    lastResetTime = org.wpilib.system.Timer.getTimestamp();
     lastAcceptedQuestTimestamp = -1.0;
     lastAcceptedQuestPose = null;
     consecutiveDivergence = 0;
@@ -628,9 +628,9 @@ public class QuestNavFusion {
   }
 
   private boolean velocityGatePass() {
-    ChassisSpeeds speeds = driveSubsystem.getRobotRelativeSpeeds();
-    double linearSpeed = Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond);
-    double angularSpeed = Math.abs(speeds.omegaRadiansPerSecond);
+    ChassisVelocities speeds = driveSubsystem.getRobotRelativeSpeeds();
+    double linearSpeed = Math.hypot(speeds.vx, speeds.vy);
+    double angularSpeed = Math.abs(speeds.omega);
 
     boolean passed = withinVelocityGate(
         linearSpeed, angularSpeed, MAX_LINEAR_SPEED_FOR_FUSION_MPS, MAX_ANGULAR_SPEED_FOR_FUSION_RAD_PER_SEC);
@@ -671,7 +671,7 @@ public class QuestNavFusion {
     double timestamp = questMeas.get().measurementTimestamp;
     long frameCount = questMeas.get().frameCount;
 
-    double currentTime = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
+    double currentTime = org.wpilib.system.Timer.getTimestamp();
     double measurementAge = currentTime - timestamp;
 
     if (measurementAge < 0 || measurementAge > 0.25) {
@@ -699,7 +699,7 @@ public class QuestNavFusion {
   }
 
   public void onManualSeed(Pose2d seedPose) {
-    double seedTime = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
+    double seedTime = org.wpilib.system.Timer.getTimestamp();
     
     SmartLogger.logConsole("[QuestNav Fusion] Manual seed received: " + SmartLogger.formatPose(seedPose), "QuestNav");
     
@@ -731,7 +731,7 @@ public class QuestNavFusion {
   public void onShopResumeInit() {
     SmartLogger.logConsole("[QuestNav Fusion] SHOP_RESUME - grace period started (100ms)");
     
-    lastResetTime = edu.wpi.first.wpilibj.Timer.getFPGATimestamp();
+    lastResetTime = org.wpilib.system.Timer.getTimestamp();
     
     healthState = QuestHealthState.HEALTHY;
     consecutiveDivergence = 0;

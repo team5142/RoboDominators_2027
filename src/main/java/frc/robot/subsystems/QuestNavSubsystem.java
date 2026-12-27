@@ -2,14 +2,15 @@ package frc.robot.subsystems;
 
 import static frc.robot.Constants.QuestNav.*;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.geometry.Translation3d;
-import edu.wpi.first.wpilibj.Timer;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.system.Timer;
+import org.wpilib.command2.SubsystemBase;
+import frc.robot.Constants;
 import frc.robot.util.SmartLogger;
 import gg.questnav.questnav.QuestNav;
 import gg.questnav.questnav.PoseFrame;
@@ -185,7 +186,7 @@ public class QuestNavSubsystem extends SubsystemBase {
         SmartLogger.logReplay("QuestNav/FramesDiscarded", (double) (frames.length - 1));
       }
       
-      double measurementTimestamp = Timer.getFPGATimestamp();
+      double measurementTimestamp = Timer.getTimestamp();
       long frameCount = latestFrame.frameCount();
       
       double questNativeTimestamp = latestFrame.dataTimestamp();
@@ -194,7 +195,7 @@ public class QuestNavSubsystem extends SubsystemBase {
         SmartLogger.logReplay("QuestNav/ClockSkew", measurementTimestamp - questNativeTimestamp);
       }
       
-      Pose3d cameraPose3d = latestFrame.questPose3d();
+      Pose3d cameraPose3d = fromQuestFieldFrame(latestFrame.questPose3d());
       if (cameraPose3d == null) {
         String reason = "Null camera pose";
         logRejectionIfChanged(reason);
@@ -287,7 +288,7 @@ public class QuestNavSubsystem extends SubsystemBase {
   public double getMeasurementAge() {
     if (cachedMeasurementTimestamp < 0) return Double.POSITIVE_INFINITY;
     
-    double currentTime = Timer.getFPGATimestamp();
+    double currentTime = Timer.getTimestamp();
     return currentTime - cachedMeasurementTimestamp;
   }
   
@@ -347,6 +348,47 @@ public class QuestNavSubsystem extends SubsystemBase {
     }
   }
   
+  /*
+   * FIELD FRAME CONVERSION (headset app <-> robot code)
+   *
+   * The QuestNav headset app reports poses in the 2026 field frame: origin at the BLUE
+   * driver station corner, +X pointing toward the RED wall. The robot code uses either
+   * that same frame or the 2027 frame (origin at the CENTER of the field, +X pointing
+   * toward the BLUE wall) - see Constants.Field.USE_2026_FIELD_COORDINATES.
+   *
+   * If the two frames match, poses pass straight through. If not, they are converted
+   * with a half-turn (180 degrees) around the center of the field: x becomes
+   * (length/2 - x), y becomes (width/2 - y), and the heading turns by 180 degrees.
+   * Doing the half-turn twice gets you back where you started, so the same math
+   * converts in both directions.
+   *
+   * Every pose coming FROM the headset goes through fromQuestFieldFrame(), and every
+   * pose sent TO the headset goes through toQuestFieldFrame(), so nothing else in the
+   * robot code has to think about it.
+   */
+  private static final boolean QUEST_FRAME_DIFFERS_FROM_ROBOT_FRAME =
+      QUEST_APP_USES_2026_FIELD_FRAME != Constants.Field.USE_2026_FIELD_COORDINATES;
+
+  private static Pose3d fromQuestFieldFrame(Pose3d questFramePose) {
+    return QUEST_FRAME_DIFFERS_FROM_ROBOT_FRAME ? halfTurnAroundFieldCenter(questFramePose) : questFramePose;
+  }
+
+  private static Pose3d toQuestFieldFrame(Pose3d robotFramePose) {
+    return QUEST_FRAME_DIFFERS_FROM_ROBOT_FRAME ? halfTurnAroundFieldCenter(robotFramePose) : robotFramePose;
+  }
+
+  static Pose3d halfTurnAroundFieldCenter(Pose3d pose) { // package-private for tests
+    if (pose == null) {
+      return null;
+    }
+    return new Pose3d(
+        new Translation3d(
+            Constants.Field.FIELD_LENGTH_METERS / 2.0 - pose.getX(),
+            Constants.Field.FIELD_WIDTH_METERS / 2.0 - pose.getY(),
+            pose.getZ()),
+        pose.getRotation().rotateBy(new Rotation3d(0, 0, Math.PI)));
+  }
+
   public void seedToPose(Pose2d fieldPose) {
     try {
       Pose3d fieldPose3d = new Pose3d(
@@ -357,7 +399,7 @@ public class QuestNavSubsystem extends SubsystemBase {
       );
       
       Pose3d cameraPose = fieldPose3d.transformBy(robotToQuest);
-      questNav.setPose(cameraPose);
+      questNav.setPose(toQuestFieldFrame(cameraPose));
       
       isSeeded = true;
       

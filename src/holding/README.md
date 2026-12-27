@@ -21,8 +21,7 @@ still uses 2026 APIs and libraries.
 
 | Code | Needs |
 |---|---|
-| `subsystems/QuestNavSubsystem`, `subsystems/pose/*` | QuestNav (questnavlib) |
-| `subsystems/PoseEstimatorSubsystem` | QuestNav, vision |
+| `subsystems/pose/PoseValidator` (+ its test) | autos (checks the robot is at the auto start pose) |
 | `subsystems/TagVisionSubsystem`, `subsystems/vision/*`, `ObjectVisionSubsystem` | PhotonVision (photonlib) |
 | `auto/*` (BLine autos) | BLine-Lib, pose estimator |
 | `commands/drive/SmartDriveToPosition`, `route/*` | PathPlannerLib, AutoPilot, pose estimator |
@@ -32,6 +31,9 @@ still uses 2026 APIs and libraries.
 | `subsystems/LEDSubsystem` | nothing extra |
 | `ElasticDashboard`, `util/LogSpaceMonitor` | pose estimator, vision, QuestNav |
 | Tests in `holding/test` | the code they test |
+
+QuestNav, `PoseEstimatorSubsystem`, `QuestNavFusion` and `PoseInitializer` are back in
+`src/main` (2026-12-27). Their auto-chooser hooks were removed and come back with the autos.
 
 `ConstantsAutoPilot.java` is a block cut out of `Constants.java`, not a real class.
 Paste it back inside `Constants` (instructions are at the top of that file).
